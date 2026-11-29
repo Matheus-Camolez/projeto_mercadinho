@@ -13,7 +13,132 @@ document.addEventListener('DOMContentLoaded', () => {
     carregarProdutosSelect();
     carregarClientesSelect();
     carregarLotesSelect();
+    carregarAlertas();
 });
+
+// --- PAINEL DE ALERTAS ---
+async function carregarAlertas() {
+    const painel = document.getElementById('alertas-conteudo');
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/alertas');
+
+        if (!res.ok) {
+            throw new Error('Não foi possível carregar os alertas.');
+        }
+
+        const dados = await res.json();
+
+        let html = '';
+
+        // ESTOQUE BAIXO
+        html += `
+            <div style="margin: 15px 0; padding: 15px; background: #fff3cd; border-left: 5px solid #e7caa2; border-radius: 5px;">
+                <h3>⚠️ Estoque baixo (${dados.estoque_baixo.length})</h3>
+        `;
+
+        if (dados.estoque_baixo.length > 0) {
+            html += '<ul>';
+
+            dados.estoque_baixo.forEach(p => {
+                html += `
+                    <li>
+                        <strong>${p.nome_produto}</strong> —
+                        Estoque: ${p.quantd_estoque} |
+                        Mínimo: ${p.estoque_minimo}
+                    </li>
+                `;
+            });
+
+            html += '</ul>';
+        } else {
+            html += '<p>Nenhum produto com estoque baixo.</p>';
+        }
+
+        html += '</div>';
+
+        // LOTES PRÓXIMOS DO VENCIMENTO
+        html += `
+            <div style="margin: 15px 0; padding: 15px; background: #fff8e1; border-left: 5px solid #9e1c1c; border-radius: 5px;">
+                <h3>⏳ Próximos do vencimento (${dados.proximos_vencimentos.length})</h3>
+        `;
+
+        if (dados.proximos_vencimentos.length > 0) {
+            html += '<ul>';
+
+            dados.proximos_vencimentos.forEach(l => {
+                html += `
+                    <li>
+                        <strong>${l.nome_produto}</strong> —
+                        Lote: ${l.numero_lote} |
+                        Validade: ${new Date(l.data_validade).toLocaleDateString('pt-BR', { timeZone: 'UTC'})} |
+                        Quantidade: ${l.quantidade_lote}
+                    </li>
+                `;
+            });
+
+            html += '</ul>';
+        } else {
+            html += '<p>Nenhum lote próximo do vencimento.</p>';
+        }
+
+        html += '</div>';
+
+        // LOTES VENCIDOS
+        html += `
+            <div style="margin: 15px 0; padding: 15px; background: #f8d7da; border-left: 5px solid #dc3545; border-radius: 5px;">
+                <h3>🚨 Lotes vencidos (${dados.lotes_vencidos.length})</h3>
+        `;
+
+        if (dados.lotes_vencidos.length > 0) {
+            html += '<ul>';
+
+            dados.lotes_vencidos.forEach(l => {
+                html += `
+                    <li>
+                        <strong>${l.nome_produto}</strong> —
+                        Lote: ${l.numero_lote} |
+                        Validade: ${new Date(l.data_validade).toLocaleDateString('pt-BR')} |
+                        Quantidade: ${l.quantidade_lote}
+                    </li>
+                `;
+            });
+
+            html += '</ul>';
+        } else {
+            html += '<p>Nenhum lote vencido.</p>';
+        }
+
+        html += '</div>';
+
+        painel.innerHTML = html;
+
+    } catch (erro) {
+        console.error('Erro ao carregar alertas:', erro);
+        painel.innerHTML = '<p>Não foi possível carregar os alertas. Verifique se o servidor está funcionando.</p>';
+    }
+}
+
+// Controle do modo de baixa: FEFO ou manual
+document.getElementById('modo_baixa').addEventListener('change', () => {
+    const modo = document.getElementById('modo_baixa').value;
+    const campoLote = document.getElementById('is_codigo_lote');
+
+    campoLote.disabled = modo !== 'manual';
+    campoLote.required = modo === 'manual';
+
+    if (modo !== 'manual') {
+        campoLote.value = '';
+    }
+
+    carregarLotesSelect();
+});
+
+// Atualiza os lotes quando o produto for alterado
+document.getElementById('is_codigo_produto').addEventListener('change', () => {
+    carregarLotesSelect();
+});
+
 
 // --- CARREGAMENTO DE SELECTS ---
 async function carregarCategorias() {
@@ -44,6 +169,16 @@ async function carregarProdutosSelect() {
         sel.innerHTML = '<option value="">Selecione o Produto</option>';
         data.forEach(p => sel.innerHTML += `<option value="${p.codigo_produto}">${p.nome_produto}</option>`);
         
+        const selVenda = document.getElementById('is_codigo_produto');
+
+        if (selVenda) {
+            selVenda.innerHTML = '<option value="">Selecione o Produto</option>';
+
+            data.forEach(p => {
+                selVenda.innerHTML +=
+                    `<option value="${p.codigo_produto}">${p.nome_produto}</option>`;
+            });
+        }
         const selLote = document.getElementById('lote_codigo_produto');
         if(selLote) {
             selLote.innerHTML = '<option value="">Selecione o Produto</option>';
@@ -62,14 +197,52 @@ async function carregarClientesSelect() {
     } catch(e) { console.error(e); }
 }
 
+
 async function carregarLotesSelect() {
     try {
         const res = await fetch('http://127.0.0.1:5000/api/lotes');
         const data = await res.json();
+
         const sel = document.getElementById('is_codigo_lote');
+
         sel.innerHTML = '<option value="">Selecione o Lote</option>';
-        data.forEach(l => sel.innerHTML += `<option value="${l.codigo_lote}">Lote: ${l.numero_lote} (Disp: ${l.quantidade_lote})</option>`);
-    } catch(e) { console.error(e); }
+
+        // Data atual no formato AAAA-MM-DD
+        const hoje = new Date();
+        const hojeISO = [
+            hoje.getFullYear(),
+            String(hoje.getMonth() + 1).padStart(2, '0'),
+            String(hoje.getDate()).padStart(2, '0')
+        ].join('-');
+
+        // Mantém apenas lotes com estoque e validade vigente
+        const lotesValidos = data.filter(l => {
+            const validade = new Date(l.data_validade)
+                .toISOString()
+                .slice(0, 10);
+
+            return Number(l.quantidade_lote) > 0 &&
+                   validade >= hojeISO;
+        });
+
+        lotesValidos.forEach(l => {
+            sel.innerHTML += `
+                <option
+                    value="${l.codigo_lote}"
+                    data-produto-id="${l.codigo_produto}">
+                    ${l.nome_produto} | Lote: ${l.numero_lote}
+                    | Disponível: ${l.quantidade_lote}
+                </option>
+            `;
+        });
+
+        if (lotesValidos.length === 0) {
+            sel.innerHTML = '<option value="">Nenhum lote disponível</option>';
+        }
+
+    } catch (e) {
+        console.error('Erro ao carregar lotes:', e);
+    }
 }
 
 // --- MÓDULO 1: PRODUTOS ---
@@ -89,13 +262,24 @@ document.getElementById('produto-form').addEventListener('submit', async (e) => 
     if(res.ok) { alert('Produto cadastrado com sucesso!'); document.getElementById('produto-form').reset(); carregarProdutos(); carregarProdutosSelect(); }
 });
 
+
 async function carregarProdutos() {
     const res = await fetch('http://127.0.0.1:5000/api/produtos');
     const data = await res.json();
-    document.querySelector('#tabela-produtos tbody').innerHTML = data.map(p => 
-        `<tr><td>${p.codigo_produto}</td><td>${p.nome_produto}</td><td>${p.marca}</td><td>${p.nome_categoria || '-'}</td><td>R$ ${Number(p.preco_venda).toFixed(2)}</td><td>${p.quantd_estoque}</td><td>${p.estoque_minino}</td></tr>`
+
+    document.querySelector('#tabela-produtos tbody').innerHTML = data.map(p =>
+        `<tr>
+            <td>${p.codigo_produto}</td>
+            <td>${p.nome_produto}</td>
+            <td>${p.marca}</td>
+            <td>${p.nome_categoria || '-'}</td>
+            <td>R$ ${Number(p.preco_venda).toFixed(2)}</td>
+            <td>${p.quantd_estoque}</td>
+            <td>${p.estoque_minimo ?? '-'}</td>
+        </tr>`
     ).join('');
 }
+
 
 // --- MÓDULO 2: ENTRADAS E ITENS ---
 document.getElementById('entrada-form').addEventListener('submit', async (e) => {
@@ -157,17 +341,43 @@ document.getElementById('saida-form').addEventListener('submit', async (e) => {
     if(res.ok) { alert('Cabeçalho de saída registrado!'); carregarSaidas(); }
 });
 
+
 document.getElementById('item-saida-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    const selectLote = document.getElementById('is_codigo_lote');
+    const opcaoSelecionada = selectLote.selectedOptions[0];
+
     const payload = {
         codigo_saida: parseInt(document.getElementById('is_codigo_saida').value),
-        codigo_lote: parseInt(document.getElementById('is_codigo_lote').value),
+        codigo_lote: parseInt(selectLote.value),
+        codigo_produto: parseInt(opcaoSelecionada.dataset.produtoId),
         quantidade_saida: parseFloat(document.getElementById('quantidade_saida').value),
-        preco_saida: parseFloat(document.getElementById('preco_saida').value)
+        preco_saida: parseFloat(document.getElementById('preco_saida').value),
+        modo_baixa: 'manual'
     };
-    const res = await fetch('http://127.0.0.1:5000/api/itens_saida', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-    if(res.ok) { alert('Item de saída registrado com baixa por lote!'); carregarItensSaida(); }
+
+    const res = await fetch('http://127.0.0.1:5000/api/itens_saida', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+
+    const resultado = await res.json();
+
+    if (res.ok) {
+        alert('Item de saída registrado com sucesso!');
+        document.getElementById('item-saida-form').reset();
+
+        carregarItensSaida();
+        carregarLotesSelect();
+        carregarProdutos();
+        carregarAlertas();
+    } else {
+        alert(resultado.erro || 'Erro ao registrar saída.');
+    }
 });
+
 
 async function carregarSaidas() {
     const res = await fetch('http://127.0.0.1:5000/api/saidas');

@@ -3,6 +3,8 @@ from flask_cors import CORS
 import pymysql
 import os
 from dotenv import load_dotenv
+from decimal import Decimal, InvalidOperation
+
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '../.env'))
 
@@ -60,7 +62,7 @@ def cadastrar_produto():
         cursor = conexao.cursor()
         sql = """
             INSERT INTO Produto 
-            (nome_produto, marca, preco_venda, quantd_estoque, codigo_barras, codigo_categoria, estoque_minino, peso_produto) 
+            (nome_produto, marca, preco_venda, quantd_estoque, codigo_barras, codigo_categoria, estoque_minimo, peso_produto) 
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
         cursor.execute(sql, (
@@ -178,24 +180,117 @@ def listar_lotes():
 
 @app.route('/api/lotes', methods=['POST'])
 def cadastrar_lote():
-    dados = request.get_json()
+    dados = request.get_json(silent=True) or {}
+
+    conexao = None
+
     try:
+        numero_lote = dados.get('numero_lote')
+        data_validade = dados.get('data_validade')
+        codigo_entrada = dados.get('codigo_entrada')
+        codigo_produto = dados.get('codigo_produto')
+
+        if not all([numero_lote, data_validade, codigo_entrada, codigo_produto]):
+            return jsonify({'erro': 'Preencha todos os campos do lote.'}), 400
+
+        try:
+            quantidade = Decimal(str(dados.get('quantidade_lote')))
+        except (InvalidOperation, TypeError, ValueError):
+            return jsonify({'erro': 'Quantidade inválida.'}), 400
+
+        if quantidade <= 0:
+            return jsonify({'erro': 'A quantidade do lote deve ser maior que zero.'}), 400
+
         conexao = conectar_banco()
-        cursor = conexao.cursor()
-        sql = """
-            INSERT INTO Lote (numero_lote, data_validade, quantidade_lote, codigo_entrada, codigo_produto)
-            VALUES (%s, %s, %s, %s, %s)
-        """
-        cursor.execute(sql, (
-            dados.get('numero_lote'), dados.get('data_validade'), 
-            dados.get('quantidade_lote'), dados.get('codigo_entrada'), dados.get('codigo_produto')
-        ))
+        conexao.begin()
+
+        with conexao.cursor() as cursor:
+
+            # Verifica se existe o item correspondente na entrada
+            cursor.execute("""
+                SELECT quantd_recebida
+                FROM Item_Entrada
+                WHERE cod_entrada = %s
+                  AND cod_produto = %s
+                FOR UPDATE
+            """, (codigo_entrada, codigo_produto))
+
+            item = cursor.fetchone()
+
+            if not item:
+                conexao.rollback()
+                return jsonify({
+                    'erro': 'Não existe esse produto vinculado à entrada informada.'
+                }), 400
+
+            quantidade_recebida = Decimal(str(item['quantd_recebida']))
+
+            # Soma os lotes já cadastrados para esse item da entrada
+            cursor.execute("""
+                SELECT COALESCE(SUM(quantidade_lote), 0) AS total_lotes
+                FROM Lote
+                WHERE codigo_entrada = %s
+                  AND codigo_produto = %s
+            """, (codigo_entrada, codigo_produto))
+
+            resultado = cursor.fetchone()
+            total_lotes = Decimal(str(resultado['total_lotes']))
+
+            if total_lotes + quantidade > quantidade_recebida:
+                conexao.rollback()
+                return jsonify({
+                    'erro': (
+                        f'Quantidade excedida. Recebido: {quantidade_recebida}. '
+                        f'Já registrado em lotes: {total_lotes}.'
+                    )
+                }), 400
+
+            # Registra o lote
+            cursor.execute("""
+                INSERT INTO Lote
+                (numero_lote, data_validade, quantidade_lote,
+                 codigo_entrada, codigo_produto)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                numero_lote,
+                data_validade,
+                quantidade,
+                codigo_entrada,
+                codigo_produto
+            ))
+
+            # Recalcula o estoque total do produto pela soma dos lotes
+            cursor.execute("""
+                SELECT COALESCE(SUM(quantidade_lote), 0) AS estoque_total
+                FROM Lote
+                WHERE codigo_produto = %s
+            """, (codigo_produto,))
+
+            estoque = cursor.fetchone()['estoque_total']
+
+            cursor.execute("""
+                UPDATE Produto
+                SET quantd_estoque = %s
+                WHERE codigo_produto = %s
+            """, (estoque, codigo_produto))
+
         conexao.commit()
-        cursor.close()
-        conexao.close()
-        return jsonify({'mensagem': 'Lote cadastrado com sucesso!'}), 201
+
+        return jsonify({
+            'mensagem': 'Lote cadastrado e estoque atualizado com sucesso!',
+            'estoque_atualizado': str(estoque)
+        }), 201
+
     except Exception as e:
+        if conexao:
+            conexao.rollback()
+
         return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
 
 # ==================== 4. SAÍDAS DE ESTOQUE ====================
 @app.route("/api/saidas", methods=["GET"])
@@ -206,7 +301,7 @@ def listar_saidas():
             sql = """
                 SELECT s.*, c.nome as nome_cliente 
                 FROM Saída s
-                LEFT JOIN Cliente c ON s.código_cliente = c.codigo_cliente;
+                LEFT JOIN Cliente c ON s.codigo_cliente = c.codigo_cliente;
             """
             cursor.execute(sql)
             dados = cursor.fetchall()
@@ -221,7 +316,7 @@ def cadastrar_saida():
     try:
         conexao = conectar_banco()
         cursor = conexao.cursor()
-        sql = "INSERT INTO Saída (data_saida, código_cliente) VALUES (%s, %s)"
+        sql = "INSERT INTO Saída (data_saida, codigo_cliente) VALUES (%s, %s)"
         cursor.execute(sql, (dados.get('data_saida'), dados.get('codigo_cliente')))
         conexao.commit()
         cursor.close()
@@ -247,26 +342,282 @@ def listar_itens_saida():
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
 
+
 @app.route('/api/itens_saida', methods=['POST'])
 def cadastrar_item_saida():
-    dados = request.get_json()
+    dados = request.get_json(silent=True) or {}
+    conexao = None
+
+    try:
+        codigo_saida = dados.get('codigo_saida')
+        codigo_produto = dados.get('codigo_produto')
+        modo = dados.get('modo_baixa', 'manual')
+        codigo_lote = dados.get('codigo_lote')
+
+        if not codigo_saida or not codigo_produto:
+            return jsonify({'erro': 'Informe a venda e o produto.'}), 400
+
+        if modo not in ('manual', 'fefo'):
+            return jsonify({'erro': 'Modo de baixa inválido.'}), 400
+
+        try:
+            quantidade = Decimal(str(dados.get('quantidade_saida')))
+            preco = Decimal(str(dados.get('preco_saida')))
+        except (InvalidOperation, TypeError, ValueError):
+            return jsonify({'erro': 'Quantidade ou preço inválido.'}), 400
+
+        if quantidade <= 0 or preco < 0:
+            return jsonify({'erro': 'Informe quantidade positiva e preço válido.'}), 400
+
+        conexao = conectar_banco()
+        conexao.begin()
+
+        lotes_utilizados = []
+
+        with conexao.cursor() as cursor:
+
+            # Confirma que a venda existe
+            cursor.execute("""
+                SELECT codigo_saida
+                FROM `Saída`
+                WHERE codigo_saida = %s
+                FOR UPDATE
+            """, (codigo_saida,))
+
+            if not cursor.fetchone():
+                conexao.rollback()
+                return jsonify({'erro': 'Venda não encontrada.'}), 404
+
+            # Bloqueia o produto durante a operação
+            cursor.execute("""
+                SELECT codigo_produto
+                FROM Produto
+                WHERE codigo_produto = %s
+                FOR UPDATE
+            """, (codigo_produto,))
+
+            if not cursor.fetchone():
+                conexao.rollback()
+                return jsonify({'erro': 'Produto não encontrado.'}), 404
+
+            if modo == 'manual':
+                if not codigo_lote:
+                    conexao.rollback()
+                    return jsonify({'erro': 'Selecione um lote.'}), 400
+
+                cursor.execute("""
+                    SELECT codigo_lote, numero_lote,
+                           quantidade_lote, data_validade
+                    FROM Lote
+                    WHERE codigo_lote = %s
+                      AND codigo_produto = %s
+                      AND quantidade_lote > 0
+                      AND data_validade >= CURDATE()
+                    FOR UPDATE
+                """, (codigo_lote, codigo_produto))
+
+                lote = cursor.fetchone()
+
+                if not lote:
+                    conexao.rollback()
+                    return jsonify({
+                        'erro': 'Lote indisponível, vencido ou pertencente a outro produto.'
+                    }), 400
+
+                disponivel = Decimal(str(lote['quantidade_lote']))
+
+                if quantidade > disponivel:
+                    conexao.rollback()
+                    return jsonify({
+                        'erro': f'Estoque insuficiente no lote. Disponível: {disponivel}.'
+                    }), 400
+
+                lotes_utilizados.append({
+                    'codigo_lote': lote['codigo_lote'],
+                    'quantidade': quantidade
+                })
+
+            else:
+                # FEFO: primeiro os lotes com vencimento mais próximo
+                cursor.execute("""
+                    SELECT codigo_lote, numero_lote,
+                           quantidade_lote, data_validade
+                    FROM Lote
+                    WHERE codigo_produto = %s
+                      AND quantidade_lote > 0
+                      AND data_validade >= CURDATE()
+                    ORDER BY data_validade ASC, codigo_lote ASC
+                    FOR UPDATE
+                """, (codigo_produto,))
+
+                lotes = cursor.fetchall()
+                restante = quantidade
+
+                for lote in lotes:
+                    disponivel = Decimal(str(lote['quantidade_lote']))
+                    retirar = min(restante, disponivel)
+
+                    if retirar > 0:
+                        lotes_utilizados.append({
+                            'codigo_lote': lote['codigo_lote'],
+                            'quantidade': retirar
+                        })
+
+                        restante -= retirar
+
+                    if restante == 0:
+                        break
+
+                if restante > 0:
+                    conexao.rollback()
+                    return jsonify({
+                        'erro': 'Estoque disponível insuficiente para concluir a venda.',
+                        'quantidade_faltante': str(restante)
+                    }), 400
+
+            # Registra e baixa todos os lotes na mesma transação
+            for item in lotes_utilizados:
+
+                cursor.execute("""
+                    UPDATE Lote
+                    SET quantidade_lote = quantidade_lote - %s
+                    WHERE codigo_lote = %s
+                      AND quantidade_lote >= %s
+                """, (
+                    item['quantidade'],
+                    item['codigo_lote'],
+                    item['quantidade']
+                ))
+
+                if cursor.rowcount != 1:
+                    raise Exception('Não foi possível atualizar a quantidade do lote.')
+
+                cursor.execute("""
+                    INSERT INTO `Item_Saída`
+                    (codigo_saida, quantidade_saida, preco_saida, codigo_lote)
+                    VALUES (%s, %s, %s, %s)
+                    ON DUPLICATE KEY UPDATE
+                        quantidade_saida = quantidade_saida + VALUES(quantidade_saida),
+                        preco_saida = VALUES(preco_saida)
+                """, (
+                    codigo_saida,
+                    item['quantidade'],
+                    preco,
+                    item['codigo_lote']
+                ))
+
+            # Recalcula o estoque total do produto
+            cursor.execute("""
+                SELECT COALESCE(SUM(quantidade_lote), 0) AS estoque_total
+                FROM Lote
+                WHERE codigo_produto = %s
+            """, (codigo_produto,))
+
+            estoque = cursor.fetchone()['estoque_total']
+
+            cursor.execute("""
+                UPDATE Produto
+                SET quantd_estoque = %s
+                WHERE codigo_produto = %s
+            """, (estoque, codigo_produto))
+
+        conexao.commit()
+
+        return jsonify({
+            'mensagem': 'Saída registrada e estoque atualizado!',
+            'estoque_atualizado': str(estoque),
+            'lotes_utilizados': [
+                {
+                    'codigo_lote': item['codigo_lote'],
+                    'quantidade': str(item['quantidade'])
+                }
+                for item in lotes_utilizados
+            ]
+        }), 201
+
+    except Exception as e:
+        if conexao:
+            conexao.rollback()
+
+        return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
+
+
+# ==================== ALERTAS DE ESTOQUE E VALIDADE ====================
+@app.route("/api/alertas", methods=["GET"])
+def listar_alertas():
+    conexao = None
+
     try:
         conexao = conectar_banco()
-        cursor = conexao.cursor()
-        sql = """
-            INSERT INTO Item_Saída (codigo_saida, quantidade_saida, preco_saida, codigo_lote) 
-            VALUES (%s, %s, %s, %s)
-        """
-        cursor.execute(sql, (
-            dados.get('codigo_saida'), dados.get('quantidade_saida'), 
-            dados.get('preco_saida'), dados.get('codigo_lote')
-        ))
-        conexao.commit()
-        cursor.close()
-        conexao.close()
-        return jsonify({'mensagem': 'Item de saída registrado com sucesso!'}), 201
+
+        with conexao.cursor() as cursor:
+
+            # 1. Produtos com estoque baixo
+            cursor.execute("""
+                SELECT
+                    codigo_produto,
+                    nome_produto,
+                    quantd_estoque,
+                    estoque_minimo
+                FROM Produto
+                WHERE quantd_estoque <= estoque_minimo
+                ORDER BY quantd_estoque ASC
+            """)
+            estoque_baixo = cursor.fetchall()
+
+            # 2. Lotes próximos do vencimento (30 dias)
+            cursor.execute("""
+                SELECT
+                    l.codigo_lote,
+                    l.numero_lote,
+                    l.data_validade,
+                    l.quantidade_lote,
+                    p.nome_produto
+                FROM Lote l
+                INNER JOIN Produto p
+                    ON l.codigo_produto = p.codigo_produto
+                WHERE l.quantidade_lote > 0
+                  AND l.data_validade >= CURDATE()
+                  AND l.data_validade <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                ORDER BY l.data_validade ASC
+            """)
+            proximos_vencimentos = cursor.fetchall()
+
+            # 3. Lotes vencidos com estoque disponível
+            cursor.execute("""
+                SELECT
+                    l.codigo_lote,
+                    l.numero_lote,
+                    l.data_validade,
+                    l.quantidade_lote,
+                    p.nome_produto
+                FROM Lote l
+                INNER JOIN Produto p
+                    ON l.codigo_produto = p.codigo_produto
+                WHERE l.quantidade_lote > 0
+                  AND l.data_validade < CURDATE()
+                ORDER BY l.data_validade ASC
+            """)
+            lotes_vencidos = cursor.fetchall()
+
+        return jsonify({
+            "estoque_baixo": estoque_baixo,
+            "proximos_vencimentos": proximos_vencimentos,
+            "lotes_vencidos": lotes_vencidos
+        }), 200
+
     except Exception as e:
-        return jsonify({'erro': str(e)}), 500
+        return jsonify({"erro": str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
 
 # ==================== 5. CLIENTES, DÍVIDAS E PAGAMENTOS ====================
 @app.route("/api/clientes", methods=["GET"])

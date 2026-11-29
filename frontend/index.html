@@ -26,7 +26,19 @@
 
         <!-- CONTEÚDO DAS ABAS -->
         <main class="content-container">
-            
+            <!-- PAINEL DE ALERTAS -->
+            <section id="painel-alertas" class="module-card" style="margin-bottom: 25px;">
+                <h2>🔔 Painel de Alertas</h2>
+                <p>Acompanhamento do estoque e da validade dos produtos.</p>
+
+                <div id="alertas-conteudo">
+                    <p>Carregando alertas...</p>
+                </div>
+
+                <button onclick="carregarAlertas()" class="btn-load">
+                    Atualizar Alertas
+                </button>
+            </section>
             <!-- ABA 1: PRODUTOS -->
             <section id="tab-produtos" class="tab-content active">
                 <div class="module-card">
@@ -113,18 +125,56 @@
                     <h2>Saídas de Estoque (Vendas) & Itens</h2>
                     <form id="saida-form" class="form-grid">
                         <input type="date" id="data_saida" required>
-                        <select id="saida_codigo_cliente" required><option value="">Selecione o Cliente (Opcional)</option></select>
+                        <select id="saida_codigo_cliente"><option value="">Selecione o Cliente (Opcional)</option></select>
                         <button type="submit" class="btn-primary">Registrar Cabeçalho Saída</button>
                     </form>
 
                     <h3 style="margin-top:20px;">Adicionar Item na Saída (Baixa por Lote)</h3>
+                    
                     <form id="item-saida-form" class="form-grid">
-                        <input type="number" id="is_codigo_saida" placeholder="Cód. Saída" required>
-                        <select id="is_codigo_lote" required><option value="">Selecione o Lote de Origem</option></select>
-                        <input type="number" step="0.001" id="quantidade_saida" placeholder="Qtd Retirada" required>
-                        <input type="number" step="0.01" id="preco_saida" placeholder="Preço Praticado (R$)" required>
-                        <button type="submit" class="btn-primary">Adicionar Item à Saída</button>
+                        <input
+                            type="number"
+                            id="is_codigo_saida"
+                            placeholder="Cód. Saída"
+                            required
+                        >
+
+                        <select id="is_codigo_produto" required>
+                            <option value="">Selecione o Produto</option>
+                        </select>
+
+                        <select id="modo_baixa" required>
+                            <option value="fefo">Automático (FEFO - menor validade)</option>
+                            <option value="manual">Selecionar lote manualmente</option>
+                        </select>
+
+                        <select id="is_codigo_lote" disabled>
+                            <option value="">Selecione o lote</option>
+                        </select>
+
+                        <input
+                            type="number"
+                            step="0.001"
+                            id="quantidade_saida"
+                            placeholder="Qtd Retirada"
+                            min="0.001"
+                            required
+                        >
+
+                        <input
+                            type="number"
+                            step="0.01"
+                            id="preco_saida"
+                            placeholder="Preço Praticado (R$)"
+                            min="0"
+                            required
+                        >
+
+                        <button type="submit" class="btn-primary">
+                            Adicionar Item à Saída
+                        </button>
                     </form>
+
 
                     <button onclick="carregarSaidas(); carregarItensSaida();" class="btn-load">Atualizar Saídas</button>
                     <div class="table-responsive">
