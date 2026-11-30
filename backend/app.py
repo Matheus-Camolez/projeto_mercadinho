@@ -37,22 +37,91 @@ def listar_categorias():
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
 
-@app.route("/api/produtos", methods=["GET"])
-def listar_produtos():
+@app.route("/api/categorias", methods=["POST"])
+def cadastrar_categoria():
+    try:
+        dados = request.json
+        nome = dados.get("nome_categoria", "").strip()
+
+        if not nome:
+            return jsonify({"erro": "Informe o nome da categoria."}), 400
+
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO Categoria (nome_categoria) VALUES (%s)",
+                (nome,)
+            )
+            conexao.commit()
+
+        conexao.close()
+
+        return jsonify({"mensagem": "Categoria cadastrada com sucesso!"}), 201
+
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 500
+
+@app.route("/api/categorias/<int:codigo_categoria>", methods=["DELETE"])
+def excluir_categoria(codigo_categoria):
     try:
         conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            # Verifica se existem produtos vinculados à categoria
+            cursor.execute(
+                "SELECT COUNT(*) AS total FROM Produto WHERE codigo_categoria = %s",
+                (codigo_categoria,)
+            )
+
+            resultado = cursor.fetchone()
+
+            if resultado["total"] > 0:
+                conexao.close()
+                return jsonify({
+                    "erro": "Não é possível excluir esta categoria porque existem produtos vinculados a ela."
+                }), 400
+
+            cursor.execute(
+                "DELETE FROM Categoria WHERE codigo_categoria = %s",
+                (codigo_categoria,)
+            )
+
+            conexao.commit()
+
+        conexao.close()
+
+        return jsonify({"mensagem": "Categoria excluída com sucesso!"}), 200
+
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 500
+
+
+@app.route("/api/produtos", methods=["GET"])
+def listar_produtos():
+    conexao = None
+    try:
+        conexao = conectar_banco()
+
         with conexao.cursor() as cursor:
             sql = """
-                SELECT p.*, c.nome_categoria 
+                SELECT p.*, c.nome_categoria
                 FROM Produto p
-                LEFT JOIN Categoria c ON p.codigo_categoria = c.codigo_categoria;
+                LEFT JOIN Categoria c
+                    ON p.codigo_categoria = c.codigo_categoria
+                WHERE p.ativo = 1;
             """
             cursor.execute(sql)
             dados = cursor.fetchall()
-        conexao.close()
+
         return jsonify(dados), 200
+
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
 
 @app.route('/api/produtos', methods=['POST'])
 def cadastrar_produto():
@@ -76,6 +145,106 @@ def cadastrar_produto():
         return jsonify({'mensagem': 'Produto cadastrado com sucesso!'}), 201
     except Exception as e:
         return jsonify({'erro': str(e)}), 500
+
+@app.route('/api/produtos/<int:codigo_produto>', methods=['PUT'])
+def editar_produto(codigo_produto):
+    dados = request.get_json(silent=True) or {}
+    conexao = None
+
+    try:
+        campos = (
+            'nome_produto',
+            'marca',
+            'preco_venda',
+            'codigo_barras',
+            'codigo_categoria',
+            'estoque_minimo',
+            'peso_produto'
+        )
+
+        if any(dados.get(campo) is None for campo in campos):
+            return jsonify({'erro': 'Preencha todos os campos obrigatórios.'}), 400
+
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            cursor.execute("""
+                SELECT codigo_produto
+                FROM Produto
+                WHERE codigo_produto = %s AND ativo = 1
+            """, (codigo_produto,))
+
+            if not cursor.fetchone():
+                return jsonify({'erro': 'Produto não encontrado ou inativo.'}), 404
+
+            cursor.execute("""
+                UPDATE Produto
+                SET nome_produto = %s,
+                    marca = %s,
+                    preco_venda = %s,
+                    codigo_barras = %s,
+                    codigo_categoria = %s,
+                    estoque_minimo = %s,
+                    peso_produto = %s
+                WHERE codigo_produto = %s AND ativo = 1
+            """, (
+                dados['nome_produto'],
+                dados['marca'],
+                dados['preco_venda'],
+                dados['codigo_barras'],
+                dados['codigo_categoria'],
+                dados['estoque_minimo'],
+                dados['peso_produto'],
+                codigo_produto
+            ))
+
+        conexao.commit()
+
+        return jsonify({'mensagem': 'Produto atualizado com sucesso!'}), 200
+
+    except Exception as e:
+        if conexao:
+            conexao.rollback()
+        return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
+
+@app.route('/api/produtos/<int:codigo_produto>', methods=['DELETE'])
+def excluir_produto(codigo_produto):
+    conexao = None
+
+    try:
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            cursor.execute("""
+                UPDATE Produto
+                SET ativo = 0
+                WHERE codigo_produto = %s AND ativo = 1
+            """, (codigo_produto,))
+
+            if cursor.rowcount == 0:
+                return jsonify({
+                    'erro': 'Produto não encontrado ou já inativo.'
+                }), 404
+
+        conexao.commit()
+
+        return jsonify({
+            'mensagem': 'Produto excluído com sucesso!'
+        }), 200
+
+    except Exception as e:
+        if conexao:
+            conexao.rollback()
+        return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
 
 # ==================== 2. FORNECEDORES E ENTRADAS ====================
 @app.route("/api/fornecedores", methods=["GET"])
@@ -622,15 +791,27 @@ def listar_alertas():
 # ==================== 5. CLIENTES, DÍVIDAS E PAGAMENTOS ====================
 @app.route("/api/clientes", methods=["GET"])
 def listar_clientes():
+    conexao = None
     try:
         conexao = conectar_banco()
+
         with conexao.cursor() as cursor:
-            cursor.execute("SELECT * FROM Cliente;")
+            cursor.execute("""
+                SELECT codigo_cliente, nome, contato
+                FROM Cliente
+                WHERE ativo = 1
+                ORDER BY nome
+            """)
             dados = cursor.fetchall()
-        conexao.close()
+
         return jsonify(dados), 200
+
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
 
 @app.route('/api/clientes', methods=['POST'])
 def cadastrar_cliente():
@@ -647,6 +828,92 @@ def cadastrar_cliente():
     except Exception as e:
         return jsonify({'erro': str(e)}), 500
 
+
+@app.route('/api/clientes/<int:codigo_cliente>', methods=['PUT'])
+def editar_cliente(codigo_cliente):
+    dados = request.get_json(silent=True) or {}
+    conexao = None
+
+    nome = dados.get('nome')
+    contato = dados.get('contato')
+
+    if not nome or not contato:
+        return jsonify({
+            'erro': 'Informe o nome e o contato do cliente.'
+        }), 400
+
+    try:
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            cursor.execute("""
+                UPDATE Cliente
+                SET nome = %s, contato = %s
+                WHERE codigo_cliente = %s AND ativo = 1
+            """, (nome, contato, codigo_cliente))
+
+            if cursor.rowcount == 0:
+                cursor.execute("""
+                    SELECT codigo_cliente
+                    FROM Cliente
+                    WHERE codigo_cliente = %s AND ativo = 1
+                """, (codigo_cliente,))
+
+                if not cursor.fetchone():
+                    return jsonify({
+                        'erro': 'Cliente não encontrado ou inativo.'
+                    }), 404
+
+        conexao.commit()
+
+        return jsonify({
+            'mensagem': 'Cliente atualizado com sucesso!'
+        }), 200
+
+    except Exception as e:
+        if conexao:
+            conexao.rollback()
+        return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
+
+@app.route('/api/clientes/<int:codigo_cliente>', methods=['DELETE'])
+def excluir_cliente(codigo_cliente):
+    conexao = None
+
+    try:
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            cursor.execute("""
+                UPDATE Cliente
+                SET ativo = 0
+                WHERE codigo_cliente = %s AND ativo = 1
+            """, (codigo_cliente,))
+
+            if cursor.rowcount == 0:
+                return jsonify({
+                    'erro': 'Cliente não encontrado ou já inativo.'
+                }), 404
+
+        conexao.commit()
+
+        return jsonify({
+            'mensagem': 'Cliente inativado com sucesso!'
+        }), 200
+
+    except Exception as e:
+        if conexao:
+            conexao.rollback()
+        return jsonify({'erro': str(e)}), 500
+
+    finally:
+        if conexao:
+            conexao.close()
+
 @app.route("/api/dividas", methods=["GET"])
 def listar_dividas():
     try:
@@ -656,7 +923,8 @@ def listar_dividas():
                 SELECT d.*, c.nome as nome_cliente 
                 FROM Divida d
                 LEFT JOIN Saída s ON d.cod_saida = s.codigo_saida
-                LEFT JOIN Cliente c ON s.código_cliente = c.codigo_cliente;
+                LEFT JOIN Cliente c ON s.codigo_cliente = c.codigo_cliente
+                WHERE d.ativo = 1;
             """
             cursor.execute(sql)
             dados = cursor.fetchall()
@@ -685,6 +953,114 @@ def cadastrar_divida():
         return jsonify({'mensagem': 'Dívida registrada com sucesso!'}), 201
     except Exception as e:
         return jsonify({'erro': str(e)}), 500
+
+
+@app.route("/api/dividas/<int:cod_divida>", methods=["PUT"])
+def atualizar_divida(cod_divida):
+    dados = request.get_json()
+
+    try:
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+            # Verifica se a dívida possui pagamentos registrados
+            cursor.execute("""
+                SELECT COALESCE(SUM(valor_pago), 0) AS total_pago
+                FROM Pagamento
+                WHERE cod_divida = %s AND ativo = 1
+            """, (cod_divida,))
+
+            total_pago = float(cursor.fetchone()["total_pago"])
+
+            # Recupera o valor e a saída atuais
+            cursor.execute("""
+                SELECT valor_divida, cod_saida
+                FROM Divida
+                WHERE cod_divida = %s AND ativo = 1
+            """, (cod_divida,))
+
+            divida_atual = cursor.fetchone()
+
+            if not divida_atual:
+                conexao.close()
+                return jsonify({"erro": "Dívida não encontrada."}), 404
+
+            if total_pago > 0 and (
+                float(dados["valor_divida"]) != float(divida_atual["valor_divida"])
+                or int(dados["cod_saida"]) != int(divida_atual["cod_saida"])
+            ):
+                conexao.close()
+                return jsonify({
+                    "erro": "Esta dívida possui pagamentos. Não é permitido alterar seu valor ou sua saída associada."
+                }), 400
+
+            cursor.execute("""
+                UPDATE Divida
+                SET valor_divida = %s,
+                    data_divida = %s,
+                    data_vencimento = %s,
+                    situacao = %s
+                WHERE cod_divida = %s AND ativo = 1
+            """, (
+                dados["valor_divida"],
+                dados["data_divida"],
+                dados["data_vencimento"],
+                dados["situacao"],
+                cod_divida
+            ))
+
+            conexao.commit()
+
+        conexao.close()
+
+        return jsonify({"mensagem": "Dívida atualizada com sucesso!"}), 200
+
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 500
+
+@app.route("/api/dividas/<int:cod_divida>", methods=["DELETE"])
+def excluir_divida(cod_divida):
+    try:
+        conexao = conectar_banco()
+
+        with conexao.cursor() as cursor:
+
+            # Verifica se existem pagamentos vinculados
+            cursor.execute("""
+                SELECT COUNT(*) AS total
+                FROM Pagamento
+                WHERE cod_divida = %s
+            """, (cod_divida,))
+
+            resultado = cursor.fetchone()
+
+            if resultado["total"] > 0:
+                conexao.close()
+                return jsonify({
+                    "erro": "Não é possível excluir esta dívida porque existem pagamentos vinculados."
+                }), 400
+
+            # Inativa a dívida sem apagar o registro
+            cursor.execute("""
+                UPDATE Divida
+                SET ativo = 0
+                WHERE cod_divida = %s AND ativo = 1
+            """, (cod_divida,))
+
+            if cursor.rowcount == 0:
+                conexao.close()
+                return jsonify({"erro": "Dívida não encontrada."}), 404
+
+            conexao.commit()
+
+        conexao.close()
+
+        return jsonify({
+            "mensagem": "Dívida inativada com sucesso!"
+        }), 200
+
+    except Exception as e:
+        return jsonify({"erro": str(e)}), 500
 
 @app.route("/api/pagamentos", methods=["GET"])
 def listar_pagamentos():
@@ -743,4 +1119,4 @@ def atualizar_pagamento(cod_pagamento):
 
 if __name__ == "__main__":
     porta = int(os.getenv("PORT", 5000))
-    app.run(debug=True, port=porta)
+    app.run(host="0.0.0.0", port=porta, debug=False)
