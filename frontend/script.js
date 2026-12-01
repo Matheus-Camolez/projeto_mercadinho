@@ -302,13 +302,13 @@ async function criarCategoria() {
     if (!nome || !nome.trim()) return;
 
     try {
-        const res = await fetch(`${API_URL}/categorias`), {
+        const res = await fetch(`${API_URL}/categorias`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 nome_categoria: nome.trim()
             })
-        };
+        });
 
         const resultado = await res.json();
 
@@ -1113,7 +1113,7 @@ async function carregarDividas() {
 
 async function editarDivida(codigo) {
     try {
-        cconst res = await fetch(`${API_URL}/dividas`);
+        const res = await fetch(`${API_URL}/dividas`);
         const dados = await res.json();
 
         const divida = dados.find(d => d.cod_divida == codigo);
