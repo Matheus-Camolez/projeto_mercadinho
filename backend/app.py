@@ -12,6 +12,9 @@ frontend_dir = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../frontend")
 )
 
+print("PASTA FRONTEND:", frontend_dir)
+print("ARQUIVOS ENCONTRADOS:", os.listdir(frontend_dir))
+
 app = Flask(
     __name__,
     static_folder=frontend_dir,
