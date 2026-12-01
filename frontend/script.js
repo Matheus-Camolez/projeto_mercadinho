@@ -1,3 +1,4 @@
+const API_URL = '/api';
 // Função para alternar entre as abas horizontais
 function mudarAba(nomeAba) {
     document.querySelectorAll('.tab-content').forEach(tab => {
@@ -42,7 +43,7 @@ async function carregarAlertas() {
     const painel = document.getElementById('alertas-conteudo');
 
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/alertas');
+        const res = await fetch(`${API_URL}/alertas`);
 
         if (!res.ok) {
             throw new Error('Não foi possível carregar os alertas.');
@@ -234,7 +235,7 @@ document.getElementById('is_codigo_produto').addEventListener('change', () => {
 // --- CARREGAMENTO DE SELECTS ---
 async function carregarCategorias() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/categorias');
+        const res = await fetch(`${API_URL}/categorias`);
         const data = await res.json();
 
         const lista = document.getElementById('opcoes-categoria');
@@ -301,13 +302,13 @@ async function criarCategoria() {
     if (!nome || !nome.trim()) return;
 
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/categorias', {
+        const res = await fetch(`${API_URL}/categorias`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 nome_categoria: nome.trim()
             })
-        });
+        };
 
         const resultado = await res.json();
 
@@ -318,7 +319,7 @@ async function criarCategoria() {
 
         await carregarCategorias();
 
-        const categorias = await fetch('http://127.0.0.1:5000/api/categorias');
+        const categorias = await fetch(`${API_URL}/categorias`);
         const dados = await categorias.json();
         const nova = dados.find(c =>
             c.nome_categoria.toLowerCase() === nome.trim().toLowerCase()
@@ -343,7 +344,7 @@ async function excluirCategoria(codigo, nome) {
 
     try {
         const res = await fetch(
-            `http://127.0.0.1:5000/api/categorias/${codigo}`,
+            `${API_URL}/categorias/${codigo}`,
             { method: 'DELETE' }
         );
 
@@ -365,7 +366,7 @@ async function excluirCategoria(codigo, nome) {
 
 async function carregarFornecedores() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/fornecedores');
+        const res = await fetch(`${API_URL}/fornecedores`);
         const data = await res.json();
         const sel = document.getElementById('codigo_fornecedor');
         sel.innerHTML = '<option value="">Selecione o Fornecedor</option>';
@@ -375,7 +376,7 @@ async function carregarFornecedores() {
 
 async function carregarProdutosSelect() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/produtos');
+        const res = await fetch(`${API_URL}/produtos`);
         const data = await res.json();
 
         // SELETOR PERSONALIZADO DE ENTRADAS
@@ -472,7 +473,7 @@ async function excluirProdutoEntrada(codigo, nome) {
 
     try {
         const res = await fetch(
-            `http://127.0.0.1:5000/api/produtos/${codigo}`,
+            `${API_URL}/produtos/${codigo}`,
             {
                 method: 'DELETE'
             }
@@ -535,7 +536,7 @@ function filtrarProdutosEntrada(termo) {
 
 async function carregarClientesSelect() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/clientes');
+        const res = await fetch(`${API_URL}/clientes`);
         const data = await res.json();
         const sel = document.getElementById('saida_codigo_cliente');
         sel.innerHTML = '<option value="">Selecione o Cliente (Opcional)</option>';
@@ -546,7 +547,7 @@ async function carregarClientesSelect() {
 
 async function carregarLotesSelect() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/lotes');
+        const res = await fetch(`${API_URL}/lotes`);
         const data = await res.json();
 
         const sel = document.getElementById('is_codigo_lote');
@@ -609,8 +610,8 @@ document.getElementById('produto-form').addEventListener('submit', async (e) => 
     };
 
     const url = codigoEdicao
-        ? `http://127.0.0.1:5000/api/produtos/${codigoEdicao}`
-        : 'http://127.0.0.1:5000/api/produtos';
+        ? `${API_URL}/produtos/${codigoEdicao}`
+        : `${API_URL}/produtos`;
 
     const metodo = codigoEdicao ? 'PUT' : 'POST';
 
@@ -646,7 +647,7 @@ document.getElementById('produto-form').addEventListener('submit', async (e) => 
 
 async function carregarProdutos() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/produtos');
+        const res = await fetch(`${API_URL}/produtos`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -686,7 +687,7 @@ async function carregarProdutos() {
 
 async function editarProduto(codigo) {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/produtos');
+        const res = await fetch(`${API_URL}/produtos`);
         const produtos = await res.json();
 
         const produto = produtos.find(
@@ -744,7 +745,7 @@ async function excluirProduto(codigo, nome) {
 
     try {
         const res = await fetch(
-            `http://127.0.0.1:5000/api/produtos/${codigo}`,
+            `${API_URL}/produtos/${codigo}`,
             { method: 'DELETE' }
         );
 
@@ -772,7 +773,7 @@ async function excluirProduto(codigo, nome) {
 document.getElementById('entrada-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = { data_entrada: document.getElementById('data_entrada').value, codigo_fornecedor: parseInt(document.getElementById('codigo_fornecedor').value) };
-    const res = await fetch('http://127.0.0.1:5000/api/entradas', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const res = await fetch(`${API_URL}/entradas`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { alert('Cabeçalho de entrada registrado!'); carregarEntradas(); }
 });
 
@@ -784,18 +785,18 @@ document.getElementById('item-entrada-form').addEventListener('submit', async (e
         quantd_recebida: parseFloat(document.getElementById('quantd_recebida').value),
         preco_compra: parseFloat(document.getElementById('preco_compra').value)
     };
-    const res = await fetch('http://127.0.0.1:5000/api/itens_entrada', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const res = await fetch(`${API_URL}/itens_entrada`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { alert('Item de entrada registrado com histórico de preço!'); carregarItensEntrada(); }
 });
 
 async function carregarEntradas() {
-    const res = await fetch('http://127.0.0.1:5000/api/entradas');
+    const res = await fetch(`${API_URL}/entradas`);
     const data = await res.json();
     document.querySelector('#tabela-entradas tbody').innerHTML = data.map(e => `<tr><td>${e.codigo_entrada}</td><td>${e.data_entrada}</td><td>${e.nome_fornecedor || '-'}</td></tr>`).join('');
 }
 
 async function carregarItensEntrada() {
-    const res = await fetch('http://127.0.0.1:5000/api/itens_entrada');
+    const res = await fetch(`${API_URL}/itens_entrada`);
     const data = await res.json();
     document.querySelector('#tabela-itens-entrada tbody').innerHTML = data.map(ie => `<tr><td>${ie.cod_entrada}</td><td>${ie.nome_produto || '-'}</td><td>${ie.quantd_recebida}</td><td>R$ ${Number(ie.preco_compra).toFixed(2)}</td></tr>`).join('');
 }
@@ -810,12 +811,12 @@ document.getElementById('lote-form').addEventListener('submit', async (e) => {
         codigo_entrada: parseInt(document.getElementById('lote_codigo_entrada').value),
         codigo_produto: parseInt(document.getElementById('lote_codigo_produto').value)
     };
-    const res = await fetch('http://127.0.0.1:5000/api/lotes', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const res = await fetch(`${API_URL}/lotes`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { alert('Lote registrado com sucesso!'); carregarLotes(); carregarLotesSelect(); }
 });
 
 async function carregarLotes() {
-    const res = await fetch('http://127.0.0.1:5000/api/lotes');
+    const res = await fetch(`${API_URL}/lotes`);
     const data = await res.json();
     document.querySelector('#tabela-lotes tbody').innerHTML = data.map(l => `<tr><td>${l.numero_lote}</td><td>${l.nome_produto || '-'}</td><td>${l.data_validade}</td><td>${l.quantidade_lote}</td><td>${l.codigo_entrada}</td></tr>`).join('');
 }
@@ -824,7 +825,7 @@ async function carregarLotes() {
 document.getElementById('saida-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = { data_saida: document.getElementById('data_saida').value, código_cliente: parseInt(document.getElementById('saida_codigo_cliente').value) || null };
-    const res = await fetch('http://127.0.0.1:5000/api/saidas', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+    const res = await fetch(`${API_URL}/saidas`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { alert('Cabeçalho de saída registrado!'); carregarSaidas(); }
 });
 
@@ -844,7 +845,7 @@ document.getElementById('item-saida-form').addEventListener('submit', async (e) 
         modo_baixa: 'manual'
     };
 
-    const res = await fetch('http://127.0.0.1:5000/api/itens_saida', {
+    const res = await fetch(`${API_URL}/itens_saida`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload)
@@ -867,13 +868,13 @@ document.getElementById('item-saida-form').addEventListener('submit', async (e) 
 
 
 async function carregarSaidas() {
-    const res = await fetch('http://127.0.0.1:5000/api/saidas');
+    const res = await fetch(`${API_URL}/saidas`);
     const data = await res.json();
     document.querySelector('#tabela-saidas tbody').innerHTML = data.map(s => `<tr><td>${s.codigo_saida}</td><td>${s.data_saida}</td><td>${s.nome_cliente || 'Cliente Balcão'}</td></tr>`).join('');
 }
 
 async function carregarItensSaida() {
-    const res = await fetch('http://127.0.0.1:5000/api/itens_saida');
+    const res = await fetch(`${API_URL}/itens_saida`);
     const data = await res.json();
     document.querySelector('#tabela-itens-saida tbody').innerHTML = data.map(is => `<tr><td>${is.codigo_saida}</td><td>Lote #${is.codigo_lote}</td><td>${is.quantidade_saida}</td><td>R$ ${Number(is.preco_saida).toFixed(2)}</td></tr>`).join('');
 }
@@ -890,9 +891,9 @@ document.getElementById('cliente-form').addEventListener('submit', async (e) => 
         contato: document.getElementById('cliente_contato').value.trim()
     };
 
-    const url = codigoEdicao
-        ? `http://127.0.0.1:5000/api/clientes/${codigoEdicao}`
-        : 'http://127.0.0.1:5000/api/clientes';
+  const url = codigoEdicao
+        ? `${API_URL}/clientes/${codigoEdicao}`
+        : `${API_URL}/clientes`;
 
     const metodo = codigoEdicao ? 'PUT' : 'POST';
 
@@ -926,7 +927,7 @@ document.getElementById('cliente-form').addEventListener('submit', async (e) => 
 
 async function carregarClientes() {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/clientes');
+        const res = await fetch(`${API_URL}/clientes`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -961,7 +962,7 @@ async function carregarClientes() {
 
 async function editarCliente(codigo) {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/clientes');
+        const res = await fetch(`${API_URL}/clientes`);
         const clientes = await res.json();
 
         const cliente = clientes.find(
@@ -1014,7 +1015,7 @@ async function excluirCliente(codigo, nome) {
 
     try {
         const res = await fetch(
-            `http://127.0.0.1:5000/api/clientes/${codigo}`,
+            `${API_URL}/clientes/${codigo}`,
             { method: 'DELETE' }
         );
 
@@ -1051,11 +1052,10 @@ document.getElementById('divida-form').addEventListener('submit', async (e) => {
     };
 
     const url = codigoEdicao
-        ? `http://127.0.0.1:5000/api/dividas/${codigoEdicao}`
-        : 'http://127.0.0.1:5000/api/dividas';
+        ? `${API_URL}/dividas/${codigoEdicao}`
+        : `${API_URL}/dividas`;
 
     const metodo = codigoEdicao ? 'PUT' : 'POST';
-
     try {
         const res = await fetch(url, {
             method: metodo,
@@ -1084,7 +1084,7 @@ document.getElementById('divida-form').addEventListener('submit', async (e) => {
 });
 
 async function carregarDividas() {
-    const res = await fetch('http://127.0.0.1:5000/api/dividas');
+    const res = await fetch(`${API_URL}/dividas`);
     const data = await res.json();
 
     document.querySelector('#tabela-dividas tbody').innerHTML =
@@ -1113,7 +1113,7 @@ async function carregarDividas() {
 
 async function editarDivida(codigo) {
     try {
-        const res = await fetch('http://127.0.0.1:5000/api/dividas');
+        cconst res = await fetch(`${API_URL}/dividas`);
         const dados = await res.json();
 
         const divida = dados.find(d => d.cod_divida == codigo);
@@ -1165,8 +1165,8 @@ async function excluirDivida(codigo) {
     }
 
     try {
-        const res = await fetch(
-            `http://127.0.0.1:5000/api/dividas/${codigo}`,
+       const res = await fetch(
+            `${API_URL}/dividas/${codigo}`,
             {
                 method: 'DELETE'
             }
@@ -1198,7 +1198,9 @@ document.getElementById('pagamento-form').addEventListener('submit', async (e) =
         valor_pago: parseFloat(document.getElementById('valor_pago').value),
         forma_pagamento: document.getElementById('forma_pagamento').value
     };
-    const url = editId ? `http://127.0.0.1:5000/api/pagamentos/${editId}` : 'http://127.0.0.1:5000/api/pagamentos';
+   const url = editId
+        ? `${API_URL}/pagamentos/${editId}`
+        : `${API_URL}/pagamentos`;
     const metodo = editId ? 'PUT' : 'POST';
     const res = await fetch(url, { method: metodo, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { 
@@ -1211,7 +1213,7 @@ document.getElementById('pagamento-form').addEventListener('submit', async (e) =
 });
 
 async function carregarPagamentos() {
-    const res = await fetch('http://127.0.0.1:5000/api/pagamentos');
+    const res = await fetch(`${API_URL}/pagamentos`);
     const data = await res.json();
     document.querySelector('#tabela-pagamentos tbody').innerHTML = data.map(p => {
         const dataFormatada = new Date(p.data_pagamento).toISOString().split('T')[0];

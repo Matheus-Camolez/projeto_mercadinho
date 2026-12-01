@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import pymysql
 import os
@@ -8,7 +8,16 @@ from decimal import Decimal, InvalidOperation
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '../.env'))
 
-app = Flask(__name__)
+frontend_dir = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "../frontend")
+)
+
+app = Flask(
+    __name__,
+    static_folder=frontend_dir,
+    static_url_path=""
+)
+
 CORS(app)
 
 def conectar_banco():
@@ -23,7 +32,14 @@ def conectar_banco():
 
 @app.route("/", methods=["GET"])
 def home():
-    return jsonify({"mensagem": "API do Sistema de Controle de Estoque rodando com sucesso!"})
+    return send_from_directory(frontend_dir, "index.html")
+
+
+@app.route("/api/health", methods=["GET"])
+def health():
+    return jsonify({
+        "mensagem": "API do Sistema de Controle de Estoque rodando com sucesso!"
+    })
 
 # ==================== 1. CATEGORIAS E PRODUTOS ====================
 @app.route("/api/categorias", methods=["GET"])
