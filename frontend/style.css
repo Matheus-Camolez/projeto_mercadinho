@@ -33,3 +33,421 @@ table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 14px
 th, td { padding: 12px; text-align: left; border-bottom: 1px solid #edf2f7; }
 th { background-color: #004080; color: white; font-weight: 600; }
 tr:hover { background-color: #f8fafc; }
+/* SELETOR PERSONALIZADO DE CATEGORIAS */
+
+.categoria-seletor {
+    position: relative;
+    width: 100%;
+}
+
+.categoria-seletor-btn {
+    width: 100%;
+    padding: 16px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 16px;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+}
+
+.categoria-opcoes {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    z-index: 1000;
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.categoria-opcao {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+}
+
+.categoria-opcao button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.categoria-opcao button:first-child {
+    flex: 1;
+    text-align: left;
+}
+
+.categoria-opcao .categoria-excluir {
+    color: #e53935;
+    font-size: 24px;
+    font-weight: bold;
+    padding: 4px 12px;
+}
+
+.categoria-opcao:hover {
+    background: #f1f5f9;
+}
+
+.categoria-nova {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-top: 1px solid #ddd;
+    background: white;
+    color: #07509a;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+}
+.campo-data {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.campo-data label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #174578;
+}
+
+
+/* SELETOR PERSONALIZADO DE PRODUTOS */
+.produto-seletor {
+    position: relative;
+    width: 100%;
+}
+
+.produto-seletor-btn {
+    width: 100%;
+    min-height: 60px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 1rem;
+    color: #333;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.produto-seletor-btn:hover,
+.produto-seletor-btn:focus {
+    border-color: #07509a;
+    box-shadow: 0 0 0 3px rgba(7, 80, 154, 0.12);
+    outline: none;
+}
+
+.produto-opcoes {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 100%;
+    max-height: 320px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #dce3eb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    z-index: 1000;
+    padding: 10px;
+}
+
+#pesquisa-produto-entrada {
+    width: 100%;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid #dce3eb;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    box-sizing: border-box;
+}
+
+#pesquisa-produto-entrada:focus {
+    outline: none;
+    border-color: #07509a;
+}
+
+.produto-opcao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    transition: background 0.2s;
+}
+
+.produto-opcao:hover {
+    background: #f0f5fa;
+}
+
+.produto-nome {
+    flex: 1;
+    padding: 5px 0;
+    border: none;
+    background: transparent;
+    color: #263445;
+    font-size: 0.95rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.produto-excluir {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background: #fff0f0;
+    color: #e53935;
+    font-size: 1.3rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.produto-excluir:hover {
+    background: #ffdada;
+}
+
+.produto-novo {
+    width: 100%;
+    padding: 13px;
+    margin-top: 8px;
+    border: none;
+    border-top: 1px solid #e5eaf0;
+    background: transparent;
+    color: #07509a;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.produto-novo:hover {
+    background: #f0f5fa;
+    border-radius: 8px;
+}
+
+/* AJUSTE DE TAMANHO DO MENU DE PRODUTOS */
+
+.produto-opcoes {
+    max-height: 280px !important;
+    overflow-y: auto !important;
+    box-sizing: border-box;
+    padding: 8px !important;
+}
+
+.produto-opcao {
+    min-height: 42px;
+    padding: 5px 10px !important;
+    gap: 8px;
+}
+
+.produto-nome {
+    padding: 5px !important;
+    font-size: 0.95rem !important;
+    line-height: 1.3;
+}
+
+.produto-excluir {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    font-size: 1.1rem;
+}
+
+.produto-novo {
+    padding: 12px !important;
+    margin-top: 5px;
+    font-size: 0.95rem;
+}
+
+/* ===== PAINEL PROFISSIONAL DE ALERTAS ===== */
+
+.alertas-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.alertas-resumo {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.alerta-indicador {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.alerta-indicador .indicador-titulo {
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.alerta-indicador .indicador-valor {
+    display: block;
+    margin-top: 10px;
+    font-size: 32px;
+    font-weight: 800;
+    color: #173f70;
+}
+
+.alerta-indicador.critico {
+    border-left: 5px solid #dc3545;
+}
+
+.alerta-indicador.atencao {
+    border-left: 5px solid #e6a23c;
+}
+
+.alerta-indicador.vencimento {
+    border-left: 5px solid #64748b;
+}
+
+.alerta-grupo {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.alerta-grupo-cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 22px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.alerta-grupo-cabecalho h3 {
+    margin: 0;
+    font-size: 17px;
+    color: #173f70;
+}
+
+.alerta-contador {
+    background: #eaf1f8;
+    color: #173f70;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.alerta-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 17px 22px;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.alerta-item:last-child {
+    border-bottom: none;
+}
+
+.alerta-item strong {
+    color: #26384d;
+}
+
+.alerta-detalhes {
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 5px;
+}
+
+.alerta-status {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.status-critico {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.status-atencao {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.alerta-vazio {
+    padding: 24px;
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+}
+
+@media (max-width: 700px) {
+    .alertas-resumo {
+        grid-template-columns: 1fr;
+    }
+
+    .alerta-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+/* ===== BOTÕES DE AÇÃO DAS TABELAS ===== */
+
+table td button {
+    padding: 7px 13px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-right: 5px;
+}
+
+/* Botão EDITAR */
+table td button[onclick*="editar" i],
+table td button[onclick*="prepararEdicao" i] {
+    background-color: #e8f1ff;
+    color: #07509a;
+    border: 1px solid #bfd5f5;
+}
+
+table td button[onclick*="editar" i]:hover,
+table td button[onclick*="prepararEdicao" i]:hover {
+    background-color: #07509a;
+    color: #ffffff;
+}
+
+/* Botão EXCLUIR */
+table td button[onclick*="excluir" i] {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+table td button[onclick*="excluir" i]:hover {
+    background-color: #dc2626;
+    color: #ffffff;
+}

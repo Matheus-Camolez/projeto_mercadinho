@@ -1,10 +1,30 @@
 // Função para alternar entre as abas horizontais
 function mudarAba(nomeAba) {
-    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-    document.querySelectorAll('.nav-tab').forEach(btn => btn.classList.remove('active'));
-    
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
     document.getElementById(`tab-${nomeAba}`).classList.add('active');
-    event.currentTarget.classList.add('active');
+
+    const botaoAtivo = document.querySelector(
+        `.nav-tab[onclick*="'${nomeAba}'"], .nav-tab[onclick*='"${nomeAba}"']`
+    );
+
+    if (botaoAtivo) {
+        botaoAtivo.classList.add('active');
+    }
+}
+
+function abrirCadastroProduto() {
+    document.getElementById('opcoes-produto-entrada').style.display = 'none';
+
+    mudarAba('produtos');
+
+    document.getElementById('nome_produto').focus();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -17,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // --- PAINEL DE ALERTAS ---
+
 async function carregarAlertas() {
     const painel = document.getElementById('alertas-conteudo');
 
@@ -29,95 +50,165 @@ async function carregarAlertas() {
 
         const dados = await res.json();
 
-        let html = '';
+        const estoqueBaixo = dados.estoque_baixo || [];
+        const proximosVencimentos = dados.proximos_vencimentos || [];
+        const lotesVencidos = dados.lotes_vencidos || [];
+
+        const totalAlertas =
+            estoqueBaixo.length +
+            proximosVencimentos.length +
+            lotesVencidos.length;
+
+        const formatarData = (data) => {
+            if (!data) return 'Não informada';
+
+            const dataObj = new Date(data);
+
+            if (isNaN(dataObj.getTime())) return data;
+
+            return dataObj.toLocaleDateString('pt-BR', {
+                timeZone: 'UTC'
+            });
+        };
+
+        let html = `
+            <div class="alertas-dashboard">
+
+                <div class="alertas-resumo">
+
+                    <div class="alerta-indicador critico">
+                        <span class="indicador-titulo">Estoque baixo</span>
+                        <strong class="indicador-valor">${estoqueBaixo.length}</strong>
+                    </div>
+
+                    <div class="alerta-indicador atencao">
+                        <span class="indicador-titulo">Próximos do vencimento</span>
+                        <strong class="indicador-valor">${proximosVencimentos.length}</strong>
+                    </div>
+
+                    <div class="alerta-indicador vencimento">
+                        <span class="indicador-titulo">Lotes vencidos</span>
+                        <strong class="indicador-valor">${lotesVencidos.length}</strong>
+                    </div>
+
+                </div>
+        `;
 
         // ESTOQUE BAIXO
         html += `
-            <div style="margin: 15px 0; padding: 15px; background: #fff3cd; border-left: 5px solid #e7caa2; border-radius: 5px;">
-                <h3>⚠️ Estoque baixo (${dados.estoque_baixo.length})</h3>
+            <div class="alerta-grupo">
+                <div class="alerta-grupo-cabecalho">
+                    <h3>Estoque baixo</h3>
+                    <span class="alerta-contador">${estoqueBaixo.length} alerta(s)</span>
+                </div>
         `;
 
-        if (dados.estoque_baixo.length > 0) {
-            html += '<ul>';
-
-            dados.estoque_baixo.forEach(p => {
+        if (estoqueBaixo.length > 0) {
+            estoqueBaixo.forEach(p => {
                 html += `
-                    <li>
-                        <strong>${p.nome_produto}</strong> —
-                        Estoque: ${p.quantd_estoque} |
-                        Mínimo: ${p.estoque_minimo}
-                    </li>
+                    <div class="alerta-item">
+                        <div>
+                            <strong>${p.nome_produto}</strong>
+                            <div class="alerta-detalhes">
+                                Estoque atual: ${p.quantd_estoque} |
+                                Estoque mínimo: ${p.estoque_minimo}
+                            </div>
+                        </div>
+                        <span class="alerta-status status-critico">Estoque baixo</span>
+                    </div>
                 `;
             });
-
-            html += '</ul>';
         } else {
-            html += '<p>Nenhum produto com estoque baixo.</p>';
+            html += `<div class="alerta-vazio">Nenhum produto com estoque baixo.</div>`;
         }
 
-        html += '</div>';
+        html += `</div>`;
 
-        // LOTES PRÓXIMOS DO VENCIMENTO
+        // PRÓXIMOS DO VENCIMENTO
         html += `
-            <div style="margin: 15px 0; padding: 15px; background: #fff8e1; border-left: 5px solid #9e1c1c; border-radius: 5px;">
-                <h3>⏳ Próximos do vencimento (${dados.proximos_vencimentos.length})</h3>
+            <div class="alerta-grupo">
+                <div class="alerta-grupo-cabecalho">
+                    <h3>Próximos do vencimento</h3>
+                    <span class="alerta-contador">${proximosVencimentos.length} alerta(s)</span>
+                </div>
         `;
 
-        if (dados.proximos_vencimentos.length > 0) {
-            html += '<ul>';
-
-            dados.proximos_vencimentos.forEach(l => {
+        if (proximosVencimentos.length > 0) {
+            proximosVencimentos.forEach(l => {
                 html += `
-                    <li>
-                        <strong>${l.nome_produto}</strong> —
-                        Lote: ${l.numero_lote} |
-                        Validade: ${new Date(l.data_validade).toLocaleDateString('pt-BR', { timeZone: 'UTC'})} |
-                        Quantidade: ${l.quantidade_lote}
-                    </li>
+                    <div class="alerta-item">
+                        <div>
+                            <strong>${l.nome_produto}</strong>
+                            <div class="alerta-detalhes">
+                                Lote: ${l.numero_lote} |
+                                Validade: ${formatarData(l.data_validade)} |
+                                Quantidade: ${l.quantidade_lote}
+                            </div>
+                        </div>
+                        <span class="alerta-status status-atencao">Próximo do vencimento</span>
+                    </div>
                 `;
             });
-
-            html += '</ul>';
         } else {
-            html += '<p>Nenhum lote próximo do vencimento.</p>';
+            html += `<div class="alerta-vazio">Nenhum lote próximo do vencimento.</div>`;
         }
 
-        html += '</div>';
+        html += `</div>`;
 
         // LOTES VENCIDOS
         html += `
-            <div style="margin: 15px 0; padding: 15px; background: #f8d7da; border-left: 5px solid #dc3545; border-radius: 5px;">
-                <h3>🚨 Lotes vencidos (${dados.lotes_vencidos.length})</h3>
+            <div class="alerta-grupo">
+                <div class="alerta-grupo-cabecalho">
+                    <h3>Lotes vencidos</h3>
+                    <span class="alerta-contador">${lotesVencidos.length} alerta(s)</span>
+                </div>
         `;
 
-        if (dados.lotes_vencidos.length > 0) {
-            html += '<ul>';
-
-            dados.lotes_vencidos.forEach(l => {
+        if (lotesVencidos.length > 0) {
+            lotesVencidos.forEach(l => {
                 html += `
-                    <li>
-                        <strong>${l.nome_produto}</strong> —
-                        Lote: ${l.numero_lote} |
-                        Validade: ${new Date(l.data_validade).toLocaleDateString('pt-BR')} |
-                        Quantidade: ${l.quantidade_lote}
-                    </li>
+                    <div class="alerta-item">
+                        <div>
+                            <strong>${l.nome_produto}</strong>
+                            <div class="alerta-detalhes">
+                                Lote: ${l.numero_lote} |
+                                Validade: ${formatarData(l.data_validade)} |
+                                Quantidade: ${l.quantidade_lote}
+                            </div>
+                        </div>
+                        <span class="alerta-status status-critico">Vencido</span>
+                    </div>
                 `;
             });
-
-            html += '</ul>';
         } else {
-            html += '<p>Nenhum lote vencido.</p>';
+            html += `<div class="alerta-vazio">Nenhum lote vencido.</div>`;
         }
 
-        html += '</div>';
+        html += `</div>`;
+
+        if (totalAlertas === 0) {
+            html += `
+                <div class="alerta-vazio">
+                    <strong>Estoque em dia!</strong>
+                    <p>Nenhum alerta foi identificado no momento.</p>
+                </div>
+            `;
+        }
+
+        html += `</div>`;
 
         painel.innerHTML = html;
 
     } catch (erro) {
         console.error('Erro ao carregar alertas:', erro);
-        painel.innerHTML = '<p>Não foi possível carregar os alertas. Verifique se o servidor está funcionando.</p>';
+        painel.innerHTML = `
+            <div class="alerta-vazio">
+                Não foi possível carregar os alertas. Verifique se o servidor está funcionando.
+            </div>
+        `;
     }
 }
+
 
 // Controle do modo de baixa: FEFO ou manual
 document.getElementById('modo_baixa').addEventListener('change', () => {
@@ -145,10 +236,131 @@ async function carregarCategorias() {
     try {
         const res = await fetch('http://127.0.0.1:5000/api/categorias');
         const data = await res.json();
-        const sel = document.getElementById('codigo_categoria');
-        sel.innerHTML = '<option value="">Selecione a Categoria</option>';
-        data.forEach(c => sel.innerHTML += `<option value="${c.codigo_categoria}">${c.nome_categoria}</option>`);
-    } catch(e) { console.error(e); }
+
+        const lista = document.getElementById('opcoes-categoria');
+
+        lista.innerHTML = '';
+
+        data.forEach(c => {
+            const linha = document.createElement('div');
+            linha.className = 'categoria-opcao';
+
+            const nome = document.createElement('button');
+            nome.type = 'button';
+            nome.textContent = c.nome_categoria;
+            nome.onclick = () => selecionarCategoria(
+                c.codigo_categoria,
+                c.nome_categoria
+            );
+
+            const excluir = document.createElement('button');
+            excluir.type = 'button';
+            excluir.textContent = '−';
+            excluir.className = 'categoria-excluir';
+            excluir.onclick = () => excluirCategoria(
+                c.codigo_categoria,
+                c.nome_categoria
+            );
+
+            linha.appendChild(nome);
+            linha.appendChild(excluir);
+            lista.appendChild(linha);
+        });
+
+        const adicionar = document.createElement('button');
+        adicionar.type = 'button';
+        adicionar.textContent = '+ Criar nova categoria';
+        adicionar.className = 'categoria-nova';
+        adicionar.onclick = criarCategoria;
+
+        lista.appendChild(adicionar);
+
+    } catch (e) {
+        console.error('Erro ao carregar categorias:', e);
+    }
+}
+
+function selecionarCategoria(codigo, nome) {
+    document.getElementById('codigo_categoria').value = codigo;
+    document.getElementById('btn-categoria').innerHTML =
+        `${nome} <span>⌄</span>`;
+
+    document.getElementById('opcoes-categoria').style.display = 'none';
+}
+
+document.getElementById('btn-categoria').addEventListener('click', () => {
+    const lista = document.getElementById('opcoes-categoria');
+
+    lista.style.display =
+        lista.style.display === 'none' ? 'block' : 'none';
+});
+
+async function criarCategoria() {
+    const nome = prompt('Digite o nome da nova categoria:');
+
+    if (!nome || !nome.trim()) return;
+
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/categorias', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nome_categoria: nome.trim()
+            })
+        });
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Erro ao cadastrar categoria.');
+            return;
+        }
+
+        await carregarCategorias();
+
+        const categorias = await fetch('http://127.0.0.1:5000/api/categorias');
+        const dados = await categorias.json();
+        const nova = dados.find(c =>
+            c.nome_categoria.toLowerCase() === nome.trim().toLowerCase()
+        );
+
+        if (nova) {
+            selecionarCategoria(nova.codigo_categoria, nova.nome_categoria);
+        }
+
+        alert('Categoria cadastrada com sucesso!');
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
+}
+
+async function excluirCategoria(codigo, nome) {
+    if (!confirm(`Deseja excluir a categoria "${nome}"?`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(
+            `http://127.0.0.1:5000/api/categorias/${codigo}`,
+            { method: 'DELETE' }
+        );
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Erro ao excluir categoria.');
+            return;
+        }
+
+        alert('Categoria excluída com sucesso!');
+        await carregarCategorias();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 }
 
 async function carregarFornecedores() {
@@ -165,26 +377,160 @@ async function carregarProdutosSelect() {
     try {
         const res = await fetch('http://127.0.0.1:5000/api/produtos');
         const data = await res.json();
-        const sel = document.getElementById('ie_cod_produto');
-        sel.innerHTML = '<option value="">Selecione o Produto</option>';
-        data.forEach(p => sel.innerHTML += `<option value="${p.codigo_produto}">${p.nome_produto}</option>`);
-        
+
+        // SELETOR PERSONALIZADO DE ENTRADAS
+        const lista = document.getElementById('lista-produtos-entrada');
+
+        if (lista) {
+            lista.innerHTML = '';
+
+            data.forEach(p => {
+                const linha = document.createElement('div');
+                linha.className = 'produto-opcao';
+
+                const nome = document.createElement('button');
+                nome.type = 'button';
+                nome.className = 'produto-nome';
+                nome.textContent = p.nome_produto;
+
+                nome.onclick = () => {
+                    document.getElementById('ie_cod_produto').value =
+                        p.codigo_produto;
+
+                    document.getElementById('texto-produto-entrada').textContent =
+                        p.nome_produto;
+
+                    document.getElementById('opcoes-produto-entrada').style.display =
+                        'none';
+                };
+
+                const excluir = document.createElement('button');
+                excluir.type = 'button';
+                excluir.className = 'produto-excluir';
+                excluir.textContent = '−';
+
+                excluir.onclick = () => {
+                    excluirProdutoEntrada(
+                        p.codigo_produto,
+                        p.nome_produto
+                    );
+                };
+
+                linha.appendChild(nome);
+                linha.appendChild(excluir);
+                lista.appendChild(linha);
+            });
+
+            const adicionar = document.createElement('button');
+            adicionar.type = 'button';
+            adicionar.className = 'produto-novo';
+            adicionar.textContent = '+ Novo Produto';
+            adicionar.onclick = abrirCadastroProduto;
+
+            lista.appendChild(adicionar);
+        }
+
+        // SELETOR DE PRODUTOS DAS VENDAS
         const selVenda = document.getElementById('is_codigo_produto');
 
         if (selVenda) {
-            selVenda.innerHTML = '<option value="">Selecione o Produto</option>';
+            selVenda.innerHTML =
+                '<option value="">Selecione o Produto</option>';
 
             data.forEach(p => {
                 selVenda.innerHTML +=
                     `<option value="${p.codigo_produto}">${p.nome_produto}</option>`;
             });
         }
+
+        // SELETOR DE PRODUTOS DOS LOTES
         const selLote = document.getElementById('lote_codigo_produto');
-        if(selLote) {
-            selLote.innerHTML = '<option value="">Selecione o Produto</option>';
-            data.forEach(p => selLote.innerHTML += `<option value="${p.codigo_produto}">${p.nome_produto}</option>`);
+
+        if (selLote) {
+            selLote.innerHTML =
+                '<option value="">Selecione o Produto</option>';
+
+            data.forEach(p => {
+                selLote.innerHTML +=
+                    `<option value="${p.codigo_produto}">${p.nome_produto}</option>`;
+            });
         }
-    } catch(e) { console.error(e); }
+
+    } catch (e) {
+        console.error('Erro ao carregar produtos:', e);
+    }
+}
+
+async function excluirProdutoEntrada(codigo, nome) {
+    const confirmar = confirm(
+        `Deseja realmente inativar o produto "${nome}"?\n\nEle deixará de aparecer nas opções de seleção, mas seu histórico será preservado.`
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    try {
+        const res = await fetch(
+            `http://127.0.0.1:5000/api/produtos/${codigo}`,
+            {
+                method: 'DELETE'
+            }
+        );
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível excluir o produto.');
+            return;
+        }
+
+        // Limpa a seleção caso seja o produto inativado
+        const campoProduto = document.getElementById('ie_cod_produto');
+
+        if (campoProduto.value == codigo) {
+            campoProduto.value = '';
+            document.getElementById('texto-produto-entrada').textContent =
+                'Selecione o Produto';
+        }
+
+        alert('Produto inativado com sucesso!');
+
+        await carregarProdutosSelect();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
+}
+
+// ABRIR E FECHAR SELETOR DE PRODUTOS
+document.getElementById('btn-produto-entrada').addEventListener('click', () => {
+    const lista = document.getElementById('opcoes-produto-entrada');
+
+    lista.style.display =
+        lista.style.display === 'none' ? 'block' : 'none';
+
+    document.getElementById('pesquisa-produto-entrada').value = '';
+    filtrarProdutosEntrada('');
+});
+
+// PESQUISAR PRODUTOS
+document.getElementById('pesquisa-produto-entrada')
+    .addEventListener('input', function () {
+        filtrarProdutosEntrada(this.value);
+    });
+
+function filtrarProdutosEntrada(termo) {
+    const pesquisa = termo.toLowerCase();
+
+    document.querySelectorAll('.produto-opcao').forEach(linha => {
+        const nome = linha.querySelector('.produto-nome').textContent;
+
+        linha.style.display = nome.toLowerCase().includes(pesquisa)
+            ? 'flex'
+            : 'none';
+    });
 }
 
 async function carregarClientesSelect() {
@@ -246,38 +592,179 @@ async function carregarLotesSelect() {
 }
 
 // --- MÓDULO 1: PRODUTOS ---
+
 document.getElementById('produto-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    const codigoEdicao = document.getElementById('edit_codigo_produto').value;
+
     const payload = {
         nome_produto: document.getElementById('nome_produto').value,
         marca: document.getElementById('marca').value,
         codigo_barras: document.getElementById('codigo_barras').value,
         codigo_categoria: parseInt(document.getElementById('codigo_categoria').value),
         preco_venda: parseFloat(document.getElementById('preco_venda').value),
-        quantd_estoque: parseInt(document.getElementById('quantd_estoque').value),
         estoque_minimo: parseInt(document.getElementById('estoque_minimo').value),
         peso_produto: document.getElementById('peso_produto').value
     };
-    const res = await fetch('http://127.0.0.1:5000/api/produtos', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-    if(res.ok) { alert('Produto cadastrado com sucesso!'); document.getElementById('produto-form').reset(); carregarProdutos(); carregarProdutosSelect(); }
+
+    const url = codigoEdicao
+        ? `http://127.0.0.1:5000/api/produtos/${codigoEdicao}`
+        : 'http://127.0.0.1:5000/api/produtos';
+
+    const metodo = codigoEdicao ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method: metodo,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível salvar o produto.');
+            return;
+        }
+
+        alert(codigoEdicao
+            ? 'Produto atualizado com sucesso!'
+            : 'Produto cadastrado com sucesso!');
+
+        cancelarEdicaoProduto();
+        carregarProdutos();
+        carregarProdutosSelect();
+        carregarAlertas();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 });
 
 
 async function carregarProdutos() {
-    const res = await fetch('http://127.0.0.1:5000/api/produtos');
-    const data = await res.json();
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/produtos');
+        const data = await res.json();
 
-    document.querySelector('#tabela-produtos tbody').innerHTML = data.map(p =>
-        `<tr>
-            <td>${p.codigo_produto}</td>
-            <td>${p.nome_produto}</td>
-            <td>${p.marca}</td>
-            <td>${p.nome_categoria || '-'}</td>
-            <td>R$ ${Number(p.preco_venda).toFixed(2)}</td>
-            <td>${p.quantd_estoque}</td>
-            <td>${p.estoque_minimo ?? '-'}</td>
-        </tr>`
-    ).join('');
+        if (!res.ok) {
+            throw new Error(data.erro || 'Erro ao carregar produtos.');
+        }
+
+        document.querySelector('#tabela-produtos tbody').innerHTML =
+            data.map(p => `
+                <tr>
+                    <td>${p.codigo_produto}</td>
+                    <td>${p.nome_produto}</td>
+                    <td>${p.marca}</td>
+                    <td>${p.nome_categoria || '-'}</td>
+                    <td>R$ ${Number(p.preco_venda).toFixed(2)}</td>
+                    <td>${p.quantd_estoque}</td>
+                    <td>${p.estoque_minimo ?? '-'}</td>
+                    <td>
+                        <button type="button"
+                            onclick="editarProduto(${p.codigo_produto})">
+                            Editar
+                        </button>
+
+                        <button type="button"
+                            onclick="excluirProduto(${p.codigo_produto}, '${String(p.nome_produto).replace(/'/g, "\\'")}')">
+                            Excluir
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+    } catch (erro) {
+        console.error('Erro ao carregar produtos:', erro);
+        alert('Não foi possível carregar os produtos.');
+    }
+}
+
+
+async function editarProduto(codigo) {
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/produtos');
+        const produtos = await res.json();
+
+        const produto = produtos.find(
+            p => Number(p.codigo_produto) === Number(codigo)
+        );
+
+        if (!produto) {
+            alert('Produto não encontrado.');
+            return;
+        }
+
+        document.getElementById('edit_codigo_produto').value = produto.codigo_produto;
+        document.getElementById('nome_produto').value = produto.nome_produto;
+        document.getElementById('marca').value = produto.marca;
+        document.getElementById('codigo_barras').value = produto.codigo_barras;
+        document.getElementById('codigo_categoria').value = produto.codigo_categoria;
+        document.getElementById('preco_venda').value = produto.preco_venda;
+        document.getElementById('estoque_minimo').value = produto.estoque_minimo;
+        document.getElementById('peso_produto').value = produto.peso_produto;
+
+        document.getElementById('btn-salvar-produto').textContent =
+            'Atualizar Produto';
+
+        document.getElementById('btn-cancelar-edicao').style.display =
+            'inline-block';
+
+        document.getElementById('produto-form').scrollIntoView({
+            behavior: 'smooth'
+        });
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro ao buscar produto.');
+    }
+}
+
+function cancelarEdicaoProduto() {
+    document.getElementById('produto-form').reset();
+    document.getElementById('edit_codigo_produto').value = '';
+
+    document.getElementById('btn-salvar-produto').textContent =
+        'Salvar Produto';
+
+    document.getElementById('btn-cancelar-edicao').style.display =
+        'none';
+}
+
+async function excluirProduto(codigo, nome) {
+    const confirmar = confirm(
+        `Deseja realmente excluir o produto "${nome}"?\n\n` +
+        'O produto será inativado e permanecerá no histórico do sistema.'
+    );
+
+    if (!confirmar) return;
+
+    try {
+        const res = await fetch(
+            `http://127.0.0.1:5000/api/produtos/${codigo}`,
+            { method: 'DELETE' }
+        );
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível excluir o produto.');
+            return;
+        }
+
+        alert('Produto inativado com sucesso!');
+
+        carregarProdutos();
+        carregarProdutosSelect();
+        carregarAlertas();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 }
 
 
@@ -392,21 +879,169 @@ async function carregarItensSaida() {
 }
 
 // --- MÓDULO 5: CLIENTES, DÍVIDAS E PAGAMENTOS ---
+
 document.getElementById('cliente-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const payload = { nome: document.getElementById('cliente_nome').value, contato: document.getElementById('cliente_contato').value };
-    const res = await fetch('http://127.0.0.1:5000/api/clientes', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-    if(res.ok) { alert('Cliente cadastrado!'); carregarClientes(); carregarClientesSelect(); }
+
+    const codigoEdicao = document.getElementById('edit_codigo_cliente').value;
+
+    const payload = {
+        nome: document.getElementById('cliente_nome').value.trim(),
+        contato: document.getElementById('cliente_contato').value.trim()
+    };
+
+    const url = codigoEdicao
+        ? `http://127.0.0.1:5000/api/clientes/${codigoEdicao}`
+        : 'http://127.0.0.1:5000/api/clientes';
+
+    const metodo = codigoEdicao ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method: metodo,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível salvar o cliente.');
+            return;
+        }
+
+        alert(codigoEdicao
+            ? 'Cliente atualizado com sucesso!'
+            : 'Cliente cadastrado com sucesso!');
+
+        cancelarEdicaoCliente();
+        carregarClientes();
+        carregarClientesSelect();
+
+    } catch (erro) {
+        console.error('Erro ao salvar cliente:', erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 });
 
 async function carregarClientes() {
-    const res = await fetch('http://127.0.0.1:5000/api/clientes');
-    const data = await res.json();
-    document.querySelector('#tabela-clientes tbody').innerHTML = data.map(c => `<tr><td>${c.codigo_cliente}</td><td>${c.nome}</td><td>${c.contato}</td></tr>`).join('');
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/clientes');
+        const data = await res.json();
+
+        if (!res.ok) {
+            throw new Error(data.erro || 'Erro ao carregar clientes.');
+        }
+
+        document.querySelector('#tabela-clientes tbody').innerHTML =
+            data.map(c => `
+                <tr>
+                    <td>${c.codigo_cliente}</td>
+                    <td>${c.nome}</td>
+                    <td>${c.contato}</td>
+                    <td>
+                        <button type="button"
+                            onclick="editarCliente(${c.codigo_cliente})">
+                            Editar
+                        </button>
+
+                        <button onclick='excluirCliente(${c.codigo_cliente}, ${JSON.stringify(c.nome)})'>
+                            Excluir
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+    } catch (erro) {
+        console.error('Erro ao carregar clientes:', erro);
+        alert('Não foi possível carregar os clientes.');
+    }
 }
+
+
+async function editarCliente(codigo) {
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/clientes');
+        const clientes = await res.json();
+
+        const cliente = clientes.find(
+            c => Number(c.codigo_cliente) === Number(codigo)
+        );
+
+        if (!cliente) {
+            alert('Cliente não encontrado.');
+            return;
+        }
+
+        document.getElementById('edit_codigo_cliente').value = cliente.codigo_cliente;
+        document.getElementById('cliente_nome').value = cliente.nome;
+        document.getElementById('cliente_contato').value = cliente.contato;
+
+        document.getElementById('btn-salvar-cliente').textContent = 'Atualizar Cliente';
+
+        document.getElementById('btn-cancelar-edicao-cliente').style.display =
+            'inline-block';
+
+        document.getElementById('cliente-form').scrollIntoView({
+            behavior: 'smooth'
+        });
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro ao buscar cliente.');
+    }
+}
+
+
+function cancelarEdicaoCliente() {
+    document.getElementById('cliente-form').reset();
+    document.getElementById('edit_codigo_cliente').value = '';
+
+    document.getElementById('btn-salvar-cliente').textContent =
+        'Cadastrar Cliente';
+
+    document.getElementById('btn-cancelar-edicao-cliente').style.display =
+        'none';
+}
+
+async function excluirCliente(codigo, nome) {
+    const confirmar = confirm(
+        `Deseja realmente inativar o cliente "${nome}"?\n\n` +
+        'As vendas antigas serão preservadas.'
+    );
+
+    if (!confirmar) return;
+
+    try {
+        const res = await fetch(
+            `http://127.0.0.1:5000/api/clientes/${codigo}`,
+            { method: 'DELETE' }
+        );
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível excluir o cliente.');
+            return;
+        }
+
+        alert('Cliente inativado com sucesso!');
+
+        carregarClientes();
+        carregarClientesSelect();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
+}
+
 
 document.getElementById('divida-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    const codigoEdicao = document.getElementById('edit_cod_divida').value;
+
     const payload = {
         cod_saida: parseInt(document.getElementById('divida_cod_saida').value),
         valor_divida: parseFloat(document.getElementById('valor_divida').value),
@@ -414,14 +1049,144 @@ document.getElementById('divida-form').addEventListener('submit', async (e) => {
         data_vencimento: document.getElementById('data_vencimento').value,
         situacao: document.getElementById('situacao_divida').value
     };
-    const res = await fetch('http://127.0.0.1:5000/api/dividas', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-    if(res.ok) { alert('Dívida registrada!'); carregarDividas(); }
+
+    const url = codigoEdicao
+        ? `http://127.0.0.1:5000/api/dividas/${codigoEdicao}`
+        : 'http://127.0.0.1:5000/api/dividas';
+
+    const metodo = codigoEdicao ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method: metodo,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível salvar a dívida.');
+            return;
+        }
+
+        alert(codigoEdicao
+            ? 'Dívida atualizada com sucesso!'
+            : 'Dívida registrada com sucesso!');
+
+        cancelarEdicaoDivida();
+        carregarDividas();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 });
 
 async function carregarDividas() {
     const res = await fetch('http://127.0.0.1:5000/api/dividas');
     const data = await res.json();
-    document.querySelector('#tabela-dividas tbody').innerHTML = data.map(d => `<tr><td>${d.cod_divida}</td><td>${d.cod_saida}</td><td>${d.nome_cliente || '-'}</td><td>R$ ${Number(d.valor_divida).toFixed(2)}</td><td>${d.data_vencimento}</td><td>${d.situacao}</td></tr>`).join('');
+
+    document.querySelector('#tabela-dividas tbody').innerHTML =
+        data.map(d => `
+            <tr>
+                <td>${d.cod_divida}</td>
+                <td>${d.cod_saida}</td>
+                <td>${d.nome_cliente || '-'}</td>
+                <td>R$ ${Number(d.valor_divida).toFixed(2)}</td>
+                <td>${d.data_vencimento}</td>
+                <td>${d.situacao}</td>
+                <td>
+                    <button type="button"
+                        onclick="editarDivida(${d.cod_divida})">
+                        Editar
+                    </button>
+
+                    <button type="button"
+                        onclick='excluirDivida(${d.cod_divida})'>
+                        Excluir
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+}
+
+async function editarDivida(codigo) {
+    try {
+        const res = await fetch('http://127.0.0.1:5000/api/dividas');
+        const dados = await res.json();
+
+        const divida = dados.find(d => d.cod_divida == codigo);
+
+        if (!divida) {
+            alert('Dívida não encontrada.');
+            return;
+        }
+
+        document.getElementById('edit_cod_divida').value = divida.cod_divida;
+        document.getElementById('divida_cod_saida').value = divida.cod_saida;
+        document.getElementById('valor_divida').value = divida.valor_divida;
+        document.getElementById('data_divida').value =
+            String(divida.data_divida).substring(0, 10);
+        document.getElementById('data_vencimento').value =
+            String(divida.data_vencimento).substring(0, 10);
+        document.getElementById('situacao_divida').value = divida.situacao;
+
+        document.getElementById('btn-salvar-divida').textContent =
+            'Atualizar Dívida';
+
+        document.getElementById('btn-cancelar-edicao-divida').style.display =
+            'inline-block';
+
+        document.getElementById('divida-form').scrollIntoView({
+            behavior: 'smooth'
+        });
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro ao carregar dívida.');
+    }
+}
+
+function cancelarEdicaoDivida() {
+    document.getElementById('divida-form').reset();
+    document.getElementById('edit_cod_divida').value = '';
+
+    document.getElementById('btn-salvar-divida').textContent =
+        'Registrar Dívida';
+
+    document.getElementById('btn-cancelar-edicao-divida').style.display =
+        'none';
+}
+
+async function excluirDivida(codigo) {
+    if (!confirm(`Deseja realmente inativar a dívida ${codigo}?`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(
+            `http://127.0.0.1:5000/api/dividas/${codigo}`,
+            {
+                method: 'DELETE'
+            }
+        );
+
+        const resultado = await res.json();
+
+        if (!res.ok) {
+            alert(resultado.erro || 'Não foi possível excluir a dívida.');
+            return;
+        }
+
+        alert('Dívida inativada com sucesso!');
+
+        carregarDividas();
+
+    } catch (erro) {
+        console.error(erro);
+        alert('Erro de comunicação com o servidor.');
+    }
 }
 
 document.getElementById('pagamento-form').addEventListener('submit', async (e) => {
