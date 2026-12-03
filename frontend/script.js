@@ -847,41 +847,79 @@ document.getElementById('saida-form').addEventListener('submit', async (e) => {
 });
 
 
+
 document.getElementById('item-saida-form').addEventListener('submit', async (e) => {
     e.preventDefault();
 
+    const codigoSaida = parseInt(
+        document.getElementById('is_codigo_saida').value
+    );
+
+    const codigoProduto = parseInt(
+        document.getElementById('is_codigo_produto').value
+    );
+
+    const modo = document.getElementById('modo_baixa').value;
+
     const selectLote = document.getElementById('is_codigo_lote');
-    const opcaoSelecionada = selectLote.selectedOptions[0];
+
+    const quantidade = parseFloat(
+        document.getElementById('quantidade_saida').value
+    );
+
+    const preco = parseFloat(
+        document.getElementById('preco_saida').value
+    );
+
+    if (!codigoSaida || !codigoProduto) {
+        alert('Informe a venda e o produto.');
+        return;
+    }
+
+    if (modo === 'manual' && !selectLote.value) {
+        alert('Selecione um lote.');
+        return;
+    }
 
     const payload = {
-        codigo_saida: parseInt(document.getElementById('is_codigo_saida').value),
-        codigo_lote: parseInt(selectLote.value),
-        codigo_produto: parseInt(opcaoSelecionada.dataset.produtoId),
-        quantidade_saida: parseFloat(document.getElementById('quantidade_saida').value),
-        preco_saida: parseFloat(document.getElementById('preco_saida').value),
-        modo_baixa: 'manual'
+        codigo_saida: codigoSaida,
+        codigo_produto: codigoProduto,
+        quantidade_saida: quantidade,
+        preco_saida: preco,
+        modo_baixa: modo
     };
 
-    const res = await fetch(`${API_URL}/itens_saida`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload)
-    });
+    if (modo === 'manual') {
+        payload.codigo_lote = parseInt(selectLote.value);
+    }
 
-    const resultado = await res.json();
+    try {
+        const res = await fetch(`${API_URL}/itens_saida`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
 
-    if (res.ok) {
-        alert('Item de saída registrado com sucesso!');
-        document.getElementById('item-saida-form').reset();
+        const resultado = await res.json();
 
-        carregarItensSaida();
-        carregarLotesSelect();
-        carregarProdutos();
-        carregarAlertas();
-    } else {
-        alert(resultado.erro || 'Erro ao registrar saída.');
+        if (res.ok) {
+            alert('Item de saída registrado com sucesso!');
+
+            document.getElementById('item-saida-form').reset();
+
+            carregarItensSaida();
+            carregarLotesSelect();
+            carregarProdutos();
+            carregarAlertas();
+        } else {
+            alert(resultado.erro || 'Erro ao registrar saída.');
+        }
+    } catch (erro) {
+        console.error('Erro ao registrar saída:', erro);
+        alert('Não foi possível conectar ao servidor.');
     }
 });
+
 
 
 async function carregarSaidas() {
