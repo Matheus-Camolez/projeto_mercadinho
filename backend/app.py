@@ -990,11 +990,32 @@ def listar_dividas():
         conexao = conectar_banco()
         with conexao.cursor() as cursor:
             sql = """
-                SELECT d.*, c.nome as nome_cliente 
+                SELECT
+                    d.*,
+                    c.nome AS nome_cliente,
+                    COALESCE(SUM(p.valor_pago), 0) AS total_pago,
+                    GREATEST(
+                        d.valor_divida - COALESCE(SUM(p.valor_pago), 0),
+                        0
+                    ) AS saldo_restante,
+                    CASE
+                        WHEN GREATEST(
+                            d.valor_divida - COALESCE(SUM(p.valor_pago), 0),
+                            0
+                        ) = 0 THEN 'Pago'
+                        WHEN COALESCE(SUM(p.valor_pago), 0) > 0 THEN 'Parcial'
+                        ELSE d.situacao
+                    END AS situacao_calculada
                 FROM Divida d
-                LEFT JOIN Saída s ON d.cod_saida = s.codigo_saida
-                LEFT JOIN Cliente c ON s.codigo_cliente = c.codigo_cliente
-                WHERE d.ativo = 1;
+                LEFT JOIN Saída s
+                    ON d.cod_saida = s.codigo_saida
+                LEFT JOIN Cliente c
+                    ON s.codigo_cliente = c.codigo_cliente
+                LEFT JOIN Pagamento p
+                    ON d.cod_divida = p.cod_divida
+                    AND p.ativo = 1
+                WHERE d.ativo = 1
+                GROUP BY d.cod_divida, c.nome
             """
             cursor.execute(sql)
             dados = cursor.fetchall()

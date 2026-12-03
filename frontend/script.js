@@ -1148,9 +1148,9 @@ async function carregarDividas() {
                 <td>${d.cod_divida}</td>
                 <td>${d.cod_saida}</td>
                 <td>${d.nome_cliente || '-'}</td>
-                <td>R$ ${Number(d.valor_divida).toFixed(2)}</td>
+                <td>R$ ${Number(d.saldo_restante).toFixed(2)}</td>
                 <td>${d.data_vencimento}</td>
-                <td>${d.situacao}</td>
+                <td>${d.situacao_calculada}</td>
                 <td>
                     <button type="button"
                         onclick="editarDivida(${d.cod_divida})">
