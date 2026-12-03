@@ -785,9 +785,25 @@ document.getElementById('item-entrada-form').addEventListener('submit', async (e
         quantd_recebida: parseFloat(document.getElementById('quantd_recebida').value),
         preco_compra: parseFloat(document.getElementById('preco_compra').value)
     };
-    const res = await fetch(`${API_URL}/itens_entrada`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-    if(res.ok) { alert('Item de entrada registrado com histórico de preço!'); carregarItensEntrada(); }
-});
+    const res = await fetch(`${API_URL}/itens_entrada`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+
+    const resultado = await res.json();
+
+    console.log('Dados enviados:', payload);
+    console.log('Resposta do servidor:', resultado);
+
+    if (res.ok) {
+        alert('Item de entrada registrado com sucesso!');
+        carregarItensEntrada();
+    } else {
+        alert('Erro ao cadastrar: ' + resultado.erro);
+    }
+        if(res.ok) { alert('Item de entrada registrado com histórico de preço!'); carregarItensEntrada(); }
+    });
 
 async function carregarEntradas() {
     const res = await fetch(`${API_URL}/entradas`);

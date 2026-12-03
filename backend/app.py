@@ -143,26 +143,47 @@ def listar_produtos():
         if conexao:
             conexao.close()
 
+
 @app.route('/api/produtos', methods=['POST'])
 def cadastrar_produto():
     dados = request.get_json()
+
     try:
         conexao = conectar_banco()
         cursor = conexao.cursor()
+
+        # Se o estoque não for informado, inicia em zero
+        estoque = dados.get('quantd_estoque')
+
+        if estoque is None or estoque == '':
+            estoque = 0
+
         sql = """
-            INSERT INTO Produto 
-            (nome_produto, marca, preco_venda, quantd_estoque, codigo_barras, codigo_categoria, estoque_minimo, peso_produto) 
+            INSERT INTO Produto
+            (nome_produto, marca, preco_venda, quantd_estoque,
+             codigo_barras, codigo_categoria, estoque_minimo, peso_produto)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
+
         cursor.execute(sql, (
-            dados.get('nome_produto'), dados.get('marca'), dados.get('preco_venda'), 
-            dados.get('quantd_estoque'), dados.get('codigo_barras'), dados.get('codigo_categoria'), 
-            dados.get('estoque_minimo'), dados.get('peso_produto')
+            dados.get('nome_produto'),
+            dados.get('marca'),
+            dados.get('preco_venda'),
+            estoque,
+            dados.get('codigo_barras'),
+            dados.get('codigo_categoria'),
+            dados.get('estoque_minimo'),
+            dados.get('peso_produto')
         ))
+
         conexao.commit()
         cursor.close()
         conexao.close()
-        return jsonify({'mensagem': 'Produto cadastrado com sucesso!'}), 201
+
+        return jsonify({
+            'mensagem': 'Produto cadastrado com sucesso!'
+        }), 201
+
     except Exception as e:
         return jsonify({'erro': str(e)}), 500
 
