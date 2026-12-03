@@ -605,6 +605,7 @@ document.getElementById('produto-form').addEventListener('submit', async (e) => 
         codigo_barras: document.getElementById('codigo_barras').value,
         codigo_categoria: parseInt(document.getElementById('codigo_categoria').value),
         preco_venda: parseFloat(document.getElementById('preco_venda').value),
+        quantd_estoque: parseInt(document.getElementById('quantd_estoque').value),
         estoque_minimo: parseInt(document.getElementById('estoque_minimo').value),
         peso_produto: document.getElementById('peso_produto').value
     };
