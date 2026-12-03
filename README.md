@@ -2,8 +2,13 @@
 
 Sistema web desenvolvido para auxiliar no gerenciamento de produtos, movimentações de estoque e vendas de pequenos estabelecimentos comerciais.
 
-**Autores:** Matheus Augusto Camolez de Oliveira e Silmari Garcia  
-**Repositório:** https://github.com/SilmariG/sistema-estoque-mercadinho
+**Autores:** Matheus Augusto Camolez de Oliveira e Silmari Garcia
+
+**Repositórios:**
+- [SilmariG/sistema-estoque-mercadinho](https://github.com/SilmariG/sistema-estoque-mercadinho)
+- [Matheus-Camolez/projeto_mercadinho](https://github.com/Matheus-Camolez/projeto_mercadinho)
+
+**Sistema publicado:** [Acessar aplicação](https://sistema-estoque-mercadinho-production.up.railway.app)
 
 ---
 
@@ -13,7 +18,7 @@ O Sistema de Controle de Estoque e Vendas para Mercadinho é uma aplicação web
 
 A aplicação utiliza um banco de dados relacional MySQL, acessado por meio de uma API REST desenvolvida em Python com Flask. A interface web permite cadastrar e consultar informações, acompanhar movimentações de estoque e gerenciar operações relacionadas às vendas.
 
-O sistema busca facilitar o controle das atividades cotidianas do estabelecimento, centralizando informações sobre produtos, fornecedores, entradas, lotes, vendas, clientes e pagamentos.
+O sistema busca facilitar o controle das atividades cotidianas do estabelecimento, centralizando informações sobre produtos, fornecedores, entradas, lotes, vendas, clientes, dívidas e pagamentos.
 
 ## 2. Funcionalidades
 
@@ -59,25 +64,29 @@ O sistema está organizado nos seguintes módulos:
 ### 2.7 Dívidas (fiado)
 - Registro de dívidas vinculadas às vendas.
 - Controle do valor e das datas de compra e vencimento.
-- Acompanhamento da situação da dívida.
-- Edição e inativação de registros.
+- Acompanhamento do valor total pago e do saldo restante.
+- Atualização da situação da dívida conforme os pagamentos registrados.
+- Identificação de dívidas pendentes, parcialmente pagas e totalmente quitadas.
+- Edição e inativação de registros, respeitando os pagamentos associados.
 
 ### 2.8 Pagamentos
 - Registro de pagamentos vinculados às dívidas.
 - Consulta dos pagamentos registrados.
 - Edição de informações dos pagamentos.
 - Registro da data, do valor e da forma de pagamento.
+- Controle de pagamentos parciais e totais das dívidas.
 
 ## 3. Tecnologias utilizadas
 
 | Camada | Tecnologias |
-
+|---|---|
 | Backend | Python 3, Flask e Flask-CORS |
 | Acesso ao banco | PyMySQL |
 | Variáveis de ambiente | python-dotenv |
 | Frontend | HTML5, CSS3 e JavaScript |
 | Banco de dados | MySQL |
 | Versionamento | Git e GitHub |
+| Hospedagem | Railway |
 
 ## 4. Estrutura do repositório
 
@@ -241,8 +250,18 @@ O banco `mydb` armazena as informações utilizadas pela aplicação, organizada
 
 A comunicação entre a interface e o banco de dados é realizada pelo backend Flask, por meio de requisições à API REST.
 
-## 8. Considerações finais
+## 8. Implantação
 
-O sistema foi desenvolvido com o objetivo de oferecer uma solução de gerenciamento para pequenos estabelecimentos comerciais, reunindo funcionalidades de controle de produtos, movimentações de estoque, vendas, clientes e pagamentos em uma única aplicação.
+A aplicação possui uma versão hospedada na plataforma Railway.
+
+O serviço permite acessar o sistema por meio do seguinte endereço:
+
+https://sistema-estoque-mercadinho-production.up.railway.app
+
+A aplicação utiliza a infraestrutura de hospedagem e as configurações de ambiente disponibilizadas pela plataforma para executar o backend e acessar o banco de dados.
+
+## 9. Considerações finais
+
+O sistema foi desenvolvido com o objetivo de oferecer uma solução de gerenciamento para pequenos estabelecimentos comerciais, reunindo funcionalidades de controle de produtos, movimentações de estoque, vendas, clientes, dívidas e pagamentos em uma única aplicação.
 
 O projeto utiliza tecnologias de desenvolvimento web e banco de dados relacional, permitindo a integração entre interface, lógica de aplicação e persistência das informações.
