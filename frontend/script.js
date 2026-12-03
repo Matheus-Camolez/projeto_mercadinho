@@ -841,7 +841,7 @@ async function carregarLotes() {
 // --- MÓDULO 4: SAÍDAS E ITENS ---
 document.getElementById('saida-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const payload = { data_saida: document.getElementById('data_saida').value, código_cliente: parseInt(document.getElementById('saida_codigo_cliente').value) || null };
+    const payload = { data_saida: document.getElementById('data_saida').value, codigo_cliente: parseInt(document.getElementById('saida_codigo_cliente').value) || null };
     const res = await fetch(`${API_URL}/saidas`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
     if(res.ok) { alert('Cabeçalho de saída registrado!'); carregarSaidas(); }
 });
