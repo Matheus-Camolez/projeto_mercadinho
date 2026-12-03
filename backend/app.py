@@ -328,24 +328,50 @@ def listar_itens_entrada():
     except Exception as e:
         return jsonify({"erro": str(e)}), 500
 
+
 @app.route('/api/itens_entrada', methods=['POST'])
 def cadastrar_item_entrada():
     dados = request.get_json()
     try:
         conexao = conectar_banco()
         cursor = conexao.cursor()
+
+        # 1. Registrar o item na entrada
         sql = """
-            INSERT INTO Item_Entrada (cod_entrada, cod_produto, quantd_recebida, preco_compra) 
+            INSERT INTO Item_Entrada
+            (cod_entrada, cod_produto, quantd_recebida, preco_compra)
             VALUES (%s, %s, %s, %s)
         """
+
         cursor.execute(sql, (
-            dados.get('cod_entrada'), dados.get('cod_produto'), 
-            dados.get('quantd_recebida'), dados.get('preco_compra')
+            dados.get('cod_entrada'),
+            dados.get('cod_produto'),
+            dados.get('quantd_recebida'),
+            dados.get('preco_compra')
         ))
+
+        # 2. Atualizar automaticamente o estoque do produto
+        sql_estoque = """
+            UPDATE Produto
+            SET quantd_estoque = COALESCE(quantd_estoque, 0) + %s
+            WHERE codigo_produto = %s
+        """
+
+        cursor.execute(sql_estoque, (
+            dados.get('quantd_recebida'),
+            dados.get('cod_produto')
+        ))
+
+        # 3. Salvar as duas operações
         conexao.commit()
+
         cursor.close()
         conexao.close()
-        return jsonify({'mensagem': 'Item de entrada registrado com sucesso!'}), 201
+
+        return jsonify({
+            'mensagem': 'Item de entrada registrado e estoque atualizado com sucesso!'
+        }), 201
+
     except Exception as e:
         return jsonify({'erro': str(e)}), 500
 
